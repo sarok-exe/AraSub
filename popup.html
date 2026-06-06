@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=360" />
+  <title>AraSub</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: #0f0f0f;
+  color: #e0e0e0;
+  width: 320px;
+  padding: 16px;
+  font-size: 13px;
+}
+.header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.logo svg { width: 28px; height: 28px; }
+.header-text .title { font-size: 16px; font-weight: 700; color: #fff; }
+.header-text .tagline { font-size: 11px; color: #888; margin-top: 1px; }
+.state-empty { text-align: center; padding: 20px 0; }
+.state-empty .state-icon { margin-bottom: 10px; }
+.state-empty .state-text { color: #aaa; font-size: 13px; }
+.state-empty .state-hint { color: #666; font-size: 11px; margin-top: 4px; }
+.btn {
+  display: inline-block;
+  border: none;
+  border-radius: 6px;
+  padding: 8px 16px;
+  font-size: 12px;
+  cursor: pointer;
+  font-weight: 600;
+  text-decoration: none;
+}
+.btn-primary { background: #1a73e8; color: #fff; margin-top: 10px; }
+.btn-primary:hover { background: #1557b0; }
+.btn-secondary { background: #2a2a2a; color: #ccc; }
+.btn-secondary:hover { background: #333; }
+.state-translating, .state-ready { text-align: center; }
+.state-translating .state-text { color: #4CAF50; font-weight: 600; margin-bottom: 8px; }
+.progress-track {
+  background: #2a2a2a;
+  border-radius: 4px;
+  height: 6px;
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+.progress-bar {
+  background: #4CAF50;
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.3s;
+}
+.footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid #2a2a2a;
+}
+.footer-version { font-size: 11px; color: #555; }
+.footer-settings {
+  background: none;
+  border: 1px solid #333;
+  color: #888;
+  padding: 4px 12px;
+  border-radius: 4px;
+  font-size: 11px;
+  cursor: pointer;
+}
+.footer-settings:hover { background: #2a2a2a; color: #ccc; }
+</style>
+</head>
+<body>
+  <div class="header">
+    <div class="logo">
+      <svg viewBox="0 0 100 100" fill="none">
+        <rect width="100" height="100" rx="20" fill="#1a73e8"/>
+        <path d="M30 55 L45 38 L38 55 L55 55 L40 72 L47 55 Z" fill="#fff" opacity="0.95"/>
+        <text x="72" y="72" font-size="48" font-weight="bold" fill="#fff" font-family="sans-serif">ع</text>
+      </svg>
+    </div>
+    <div class="header-text">
+      <div class="title">AraSub</div>
+      <div class="tagline">English → Arabic Subtitles</div>
+    </div>
+  </div>
+
+  <main id="main-content">
+    <div class="state-empty">
+      <div class="state-icon">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#888" stroke-width="1.5">
+          <path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19.13C5.12 19.56 12 19.56 12 19.56s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.25 29 29 0 0 0-.46-5.43z"/>
+          <polygon points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02" fill="#888"/>
+        </svg>
+      </div>
+      <p class="state-text">Navigate to a YouTube video to get started</p>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <span class="footer-version" id="footer-version">v0.1.0</span>
+    <button class="footer-settings" id="btn-settings">Settings</button>
+  </footer>
+
+  <script>
+    function escapeHtml(t) {
+      return t.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+    }
+
+    function renderContent(status, progress) {
+      switch (status) {
+        case 'not_video_page':
+          return `<div class="state-empty">
+            <div class="state-icon">
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#888" stroke-width="1.5">
+                <path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19.13C5.12 19.56 12 19.56 12 19.56s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.25 29 29 0 0 0-.46-5.43z"/>
+                <polygon points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02" fill="#888"/>
+              </svg>
+            </div>
+            <p class="state-text">Navigate to a YouTube video to get started</p>
+            <button class="btn btn-primary" id="btn-open-youtube">Open YouTube</button>
+          </div>`;
+        case 'no_subtitle':
+          return `<div class="state-empty">
+            <div class="state-icon">
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="1.5">
+                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                <line x1="12" y1="9" x2="12" y2="13"/>
+                <line x1="12" y1="17" x2="12.01" y2="17"/>
+              </svg>
+            </div>
+            <p class="state-text">No English subtitles available for this video</p>
+            <p class="state-hint">Try a video with English CC or auto-generated subtitles.</p>
+          </div>`;
+        case 'translating': {
+          const p = Math.max(0, Math.min(100, progress ?? 0));
+          return `<div class="state-translating">
+            <p class="state-text">Translating... ${p}%</p>
+            <div class="progress-track">
+              <div class="progress-bar" style="width:${p}%"></div>
+            </div>
+          </div>`;
+        }
+        case 'ready':
+          return `<div class="state-ready">
+            <p class="state-text" style="color:#4CAF50;font-weight:600">✓ Subtitles ready</p>
+            <p style="color:#888;font-size:11px;margin-top:4px">Arabic translations are live</p>
+            <button class="btn btn-secondary" id="btn-settings-alt" style="margin-top:10px">Settings</button>
+          </div>`;
+        default:
+          return `<div class="state-empty"><p class="state-text">Status: ${escapeHtml(status)}</p></div>`;
+      }
+    }
+
+    const main = document.getElementById('main-content');
+    const versionEl = document.getElementById('footer-version');
+
+    document.addEventListener('DOMContentLoaded', () => {
+      versionEl.textContent = 'v' + (chrome.runtime.getManifest().version || '0.1.0');
+
+      chrome.storage.local.get('subtitleStatus', (r) => {
+        const status = typeof r.subtitleStatus === 'object' ? r.subtitleStatus?.status : (r.subtitleStatus || 'not_video_page');
+        const progress = typeof r.subtitleStatus === 'object' ? r.subtitleStatus?.progress : undefined;
+        main.innerHTML = renderContent(status, progress);
+        document.getElementById('btn-open-youtube')?.addEventListener('click', () => {
+          chrome.tabs.create({ url: 'https://www.youtube.com' });
+        });
+        document.getElementById('btn-settings')?.addEventListener('click', () => {
+          chrome.runtime.openOptionsPage();
+        });
+        document.getElementById('btn-settings-alt')?.addEventListener('click', () => {
+          chrome.runtime.openOptionsPage();
+        });
+      });
+    });
+
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === 'local' && changes.subtitleStatus) {
+        const s = changes.subtitleStatus.newValue;
+        const status = typeof s === 'object' ? s?.status : (s || 'not_video_page');
+        const progress = typeof s === 'object' ? s?.progress : undefined;
+        main.innerHTML = renderContent(status, progress);
+        document.getElementById('btn-settings-alt')?.addEventListener('click', () => {
+          chrome.runtime.openOptionsPage();
+        });
+      }
+    });
+  </script>
+</body>
+</html>

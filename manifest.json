@@ -1,0 +1,46 @@
+{
+   "action": {
+      "default_icon": {
+         "128": "assets/icons/icon-128.png",
+         "16": "assets/icons/icon-16.png",
+         "48": "assets/icons/icon-48.png"
+      },
+      "default_popup": "popup.html"
+   },
+   "background": {
+      "service_worker": "background.js",
+      "type": "module"
+   },
+   "content_scripts": [ {
+      "js": [ "content-main.js" ],
+      "matches": [ "https://www.youtube.com/*" ],
+      "run_at": "document_start",
+      "world": "MAIN"
+   }, {
+      "js": [ "content-isolated.js" ],
+      "matches": [ "https://www.youtube.com/*" ],
+      "run_at": "document_idle"
+   } ],
+   "content_security_policy": {
+      "extension_pages": "script-src 'self' 'wasm-unsafe-eval'"
+   },
+   "description": "Bilingual subtitles, click-to-lookup & vocabulary. Learn English with YouTube — translated to Arabic.",
+   "host_permissions": [ "https://www.youtube.com/*", "https://translate.googleapis.com/*", "https://api.mymemory.translated.net/*", "https://lingva.ml/*", "https://api.dictionaryapi.dev/*" ],
+   "icons": {
+      "128": "assets/icons/icon-128.png",
+      "16": "assets/icons/icon-16.png",
+      "48": "assets/icons/icon-48.png"
+   },
+   "manifest_version": 3,
+   "name": "AraSub — English to Arabic Subtitles",
+   "options_page": "options.html",
+   "permissions": [ "storage", "identity", "sidePanel" ],
+   "side_panel": {
+      "default_path": "sidepanel.html"
+   },
+   "version": "1.0.0",
+   "web_accessible_resources": [ {
+      "matches": [ "https://www.youtube.com/*" ],
+      "resources": [ "content-main.js" ]
+   } ]
+}
