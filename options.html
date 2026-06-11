@@ -173,6 +173,23 @@ input[type="range"]::-webkit-slider-thumb {
 </div>
 
 <div class="card">
+  <h2>Mixed Subtitle</h2>
+  <div class="form-group">
+    <label style="display:flex;align-items:center;justify-content:space-between">
+      Randomly mix English and Arabic words
+      <label class="toggle" id="mixedToggle" style="position:relative;width:40px;height:22px;background:#333;border-radius:11px;cursor:pointer;flex-shrink:0">
+        <input type="checkbox" id="mixedCheckbox" hidden>
+        <span style="position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform 0.2s"></span>
+      </label>
+    </label>
+    <style>
+    #mixedToggle.on { background: #4CAF50 !important; }
+    #mixedToggle.on span { transform: translateX(18px); }
+    </style>
+  </div>
+</div>
+
+<div class="card">
   <h2>About</h2>
   <div class="about-row">
     <span class="name">AraSub — English to Arabic Subtitles</span>
@@ -191,6 +208,8 @@ const previewAr = document.getElementById('previewAr');
 const toast = document.getElementById('toast');
 const sentenceToggle = document.getElementById('sentenceToggle');
 const sentenceCheckbox = document.getElementById('sentenceCheckbox');
+const mixedToggle = document.getElementById('mixedToggle');
+const mixedCheckbox = document.getElementById('mixedCheckbox');
 
 function applySize(px) {
   display.textContent = px;
@@ -215,13 +234,23 @@ sentenceToggle.addEventListener('click', () => {
   chrome.storage.local.set({ sentenceHighlight: on }).catch(() => {});
 });
 
-chrome.storage.local.get(['subtitleFontSize', 'sentenceHighlight'], (r) => {
+mixedToggle.addEventListener('click', () => {
+  const on = mixedToggle.classList.toggle('on');
+  mixedCheckbox.checked = on;
+  chrome.storage.local.set({ mixedSubtitle: on }).catch(() => {});
+});
+
+chrome.storage.local.get(['subtitleFontSize', 'sentenceHighlight', 'mixedSubtitle'], (r) => {
   const fs = r.subtitleFontSize || 18;
   slider.value = fs;
   applySize(fs);
   if (r.sentenceHighlight !== false) {
     sentenceToggle.classList.add('on');
     sentenceCheckbox.checked = true;
+  }
+  if (r.mixedSubtitle === true) {
+    mixedToggle.classList.add('on');
+    mixedCheckbox.checked = true;
   }
 });
 

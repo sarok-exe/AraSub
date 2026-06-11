@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AraSub Settings</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: #0f0f0f;
+  color: #e0e0e0;
+  padding: 20px 16px;
+  font-size: 14px;
+}
+h1 {
+  font-size: 18px;
+  font-weight: 700;
+  margin-bottom: 20px;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+h1 small { font-size: 12px; font-weight: 400; color: #888; margin-left: 4px; }
+.card {
+  background: #1a1a1a;
+  border-radius: 10px;
+  padding: 16px;
+  margin-bottom: 12px;
+  border: 1px solid #2a2a2a;
+}
+.card h2 {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #888;
+  margin-bottom: 12px;
+}
+.form-group { margin-bottom: 14px; }
+.form-group:last-child { margin-bottom: 0; }
+label {
+  display: block;
+  font-size: 12px;
+  color: #aaa;
+  margin-bottom: 6px;
+}
+.slider-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+input[type="range"] {
+  flex: 1;
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  background: #333;
+  border-radius: 2px;
+  outline: none;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #4CAF50;
+  cursor: pointer;
+  border: 2px solid #0f0f0f;
+  box-shadow: 0 0 0 1px #4CAF50;
+}
+.size-value {
+  font-size: 14px;
+  font-weight: 600;
+  color: #4CAF50;
+  min-width: 32px;
+  text-align: center;
+}
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.toggle {
+  position: relative;
+  width: 40px;
+  height: 22px;
+  background: #333;
+  border-radius: 11px;
+  cursor: pointer;
+  transition: background 0.2s;
+  flex-shrink: 0;
+}
+.toggle.on { background: #4CAF50; }
+.toggle::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.2s;
+}
+.toggle.on::after { transform: translateX(18px); }
+.preview-box {
+  margin-top: 10px;
+  background: #0f0f0f;
+  border-radius: 6px;
+  padding: 10px 14px;
+  text-align: center;
+}
+.preview-box .en { color: #fff; font-weight: 600; }
+.preview-box .ar { color: #fff; font-weight: 700; direction: rtl; unicode-bidi: embed; }
+.about-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: #888;
+}
+.about-row .name { color: #aaa; font-weight: 500; }
+.status-badge {
+  font-size: 11px;
+  color: #666;
+}
+.save-toast {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #2a2a2a;
+  color: #4CAF50;
+  padding: 6px 14px;
+  border-radius: 6px;
+  font-size: 12px;
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+.save-toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<h1>
+  <svg width="20" height="20" viewBox="0 0 100 100" fill="none">
+    <rect width="100" height="100" rx="20" fill="#1a73e8"/>
+    <path d="M30 55 L45 38 L38 55 L55 55 L40 72 L47 55 Z" fill="#fff" opacity="0.95"/>
+    <text x="72" y="72" font-size="48" font-weight="bold" fill="#fff" font-family="sans-serif">ع</text>
+  </svg>
+  AraSub <small>English → Arabic</small>
+</h1>
+
+<div class="card">
+  <h2>Display</h2>
+  <div class="form-group">
+    <label>Subtitle Font Size</label>
+    <div class="slider-row">
+      <input type="range" id="fontSize" min="14" max="44" value="18" step="1">
+      <span class="size-value" id="sizeDisplay">18</span>
+    </div>
+    <div class="preview-box" id="preview">
+      <div class="en" id="previewEn" style="font-size:18px">Hello, how are you today?</div>
+      <div class="ar" id="previewAr" style="font-size:21px">مرحبًا، كيف حالك اليوم؟</div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Sentence Highlight</h2>
+  <div class="form-group">
+    <div class="toggle-row">
+      <label>Green left border on current sentence</label>
+      <div class="toggle on" id="sentenceToggle"></div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Mixed Subtitle</h2>
+  <div class="form-group">
+    <div class="toggle-row">
+      <label>Randomly mix English and Arabic words</label>
+      <div class="toggle" id="mixedToggle"></div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>About</h2>
+  <div class="about-row">
+    <span class="name">AraSub</span>
+    <span class="status-badge" id="version">v1.0.0</span>
+  </div>
+</div>
+
+<div class="save-toast" id="toast">✓ Saved</div>
+
+<script>
+const slider = document.getElementById('fontSize');
+const sizeDisplay = document.getElementById('sizeDisplay');
+const preview = document.getElementById('preview');
+const previewEn = document.getElementById('previewEn');
+const previewAr = document.getElementById('previewAr');
+const toast = document.getElementById('toast');
+const sentenceToggle = document.getElementById('sentenceToggle');
+const mixedToggle = document.getElementById('mixedToggle');
+
+function applySize(px) {
+  sizeDisplay.textContent = px;
+  previewEn.style.fontSize = px + 'px';
+  previewAr.style.fontSize = Math.round(px * 1.17) + 'px';
+}
+
+function showToast() {
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 1200);
+}
+
+slider.addEventListener('input', () => {
+  const val = parseInt(slider.value);
+  applySize(val);
+  chrome.storage.local.set({ subtitleFontSize: val }).catch(() => {});
+});
+
+sentenceToggle.addEventListener('click', () => {
+  const on = sentenceToggle.classList.toggle('on');
+  chrome.storage.local.set({ sentenceHighlight: on }).catch(() => {});
+  showToast();
+});
+
+mixedToggle.addEventListener('click', () => {
+  const on = mixedToggle.classList.toggle('on');
+  chrome.storage.local.set({ mixedSubtitle: on }).catch(() => {});
+  showToast();
+});
+
+chrome.storage.local.get(['subtitleFontSize', 'sentenceHighlight', 'mixedSubtitle'], (r) => {
+  const fs = r.subtitleFontSize || 18;
+  slider.value = fs;
+  applySize(fs);
+  if (r.sentenceHighlight === false) sentenceToggle.classList.remove('on');
+  if (r.mixedSubtitle === true) mixedToggle.classList.add('on');
+});
+
+document.getElementById('version').textContent =
+  'v' + (chrome.runtime.getManifest().version || '1.0.0');
+</script>
+
+</body>
+</html>

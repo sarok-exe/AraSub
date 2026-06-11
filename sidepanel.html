@@ -181,6 +181,16 @@ input[type="range"]::-webkit-slider-thumb {
 </div>
 
 <div class="card">
+  <h2>Mixed Subtitle</h2>
+  <div class="form-group">
+    <div class="toggle-row">
+      <label>Randomly mix English and Arabic words</label>
+      <div class="toggle" id="mixedToggle"></div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
   <h2>About</h2>
   <div class="about-row">
     <span class="name">AraSub</span>
@@ -198,6 +208,7 @@ const previewEn = document.getElementById('previewEn');
 const previewAr = document.getElementById('previewAr');
 const toast = document.getElementById('toast');
 const sentenceToggle = document.getElementById('sentenceToggle');
+const mixedToggle = document.getElementById('mixedToggle');
 
 function applySize(px) {
   sizeDisplay.textContent = px;
@@ -222,11 +233,18 @@ sentenceToggle.addEventListener('click', () => {
   showToast();
 });
 
-chrome.storage.local.get(['subtitleFontSize', 'sentenceHighlight'], (r) => {
+mixedToggle.addEventListener('click', () => {
+  const on = mixedToggle.classList.toggle('on');
+  chrome.storage.local.set({ mixedSubtitle: on }).catch(() => {});
+  showToast();
+});
+
+chrome.storage.local.get(['subtitleFontSize', 'sentenceHighlight', 'mixedSubtitle'], (r) => {
   const fs = r.subtitleFontSize || 18;
   slider.value = fs;
   applySize(fs);
   if (r.sentenceHighlight === false) sentenceToggle.classList.remove('on');
+  if (r.mixedSubtitle === true) mixedToggle.classList.add('on');
 });
 
 document.getElementById('version').textContent =
