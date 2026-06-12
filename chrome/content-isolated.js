@@ -1,6 +1,15 @@
 (function () {
   "use strict";
 
+  try {
+    const e = document.createElement("script");
+    e.src = chrome.runtime.getURL("content-main.js");
+    e.onload = function() { e.remove(); };
+    (document.head || document.documentElement || document).appendChild(e);
+  } catch (e) {
+    console.warn("[AraSub] Failed to inject content-main.js:", e);
+  }
+
   const ee = "__ARA_",
     Qe = `${ee}CAPTION_TRACKS__`,
     Ze = `${ee}SUBTITLE_XML__`,
@@ -821,10 +830,30 @@
   })(),
     document.addEventListener("DOMContentLoaded", () => { ie(location.href) && !B && me(); }, { once: !0 }),
     chrome.storage.onChanged.addListener(function (e, t) {
-      if (t === "local" && e.mixedSubtitle) {
-        mixedEnabled = e.mixedSubtitle.newValue === !0;
-        console.log("[AraSub] mixed toggled:", mixedEnabled);
+      if (t === "local") {
+        if (e.mixedSubtitle) {
+          mixedEnabled = e.mixedSubtitle.newValue === !0;
+          console.log("[AraSub] mixed toggled:", mixedEnabled);
+        }
+        if (e.sentenceHighlight && v) {
+          if (e.sentenceHighlight.newValue === !1) v.style.setProperty("--sentence-highlight-border", "none");
+          else v.style.removeProperty("--sentence-highlight-border");
+        }
         if (w) de(!0);
+      }
+    }),
+    chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
+      if (msg.type === "GET_SUBTITLES") {
+        const cues = _.map(function (cue) {
+          return {
+            start: cue.start,
+            duration: cue.duration,
+            text: cue.text,
+            translatedText: cue.translatedText || ""
+          };
+        });
+        sendResponse({ success: !0, data: cues, videoId: F });
+        return !0;
       }
     }),
     console.log("[AraSub] Content script (isolated) loaded"));

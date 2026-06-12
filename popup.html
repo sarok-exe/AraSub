@@ -27,6 +27,52 @@ body {
 .state-empty .state-icon { margin-bottom: 10px; }
 .state-empty .state-text { color: #aaa; font-size: 13px; }
 .state-empty .state-hint { color: #666; font-size: 11px; margin-top: 4px; }
+.card {
+  background: #1a1a1a;
+  border-radius: 10px;
+  padding: 16px;
+  margin-bottom: 12px;
+  border: 1px solid #2a2a2a;
+}
+.card h2 {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #888;
+  margin-bottom: 12px;
+}
+.form-group { margin-bottom: 14px; }
+.form-group:last-child { margin-bottom: 0; }
+label {
+  display: block;
+  font-size: 12px;
+  color: #aaa;
+  margin-bottom: 6px;
+}
+.radio-group {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.radio-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: #ccc;
+  cursor: pointer;
+}
+.radio-label input[type="radio"] { accent-color: #4CAF50; }
+.download-status {
+  font-size: 11px;
+  color: #888;
+  margin-top: 8px;
+  min-height: 16px;
+}
+.download-status.success { color: #4CAF50; }
+.download-status.error { color: #ef5350; }
+.ready-header { margin-bottom: 12px; text-align: center; }
 .btn {
   display: inline-block;
   border: none;
@@ -39,9 +85,11 @@ body {
 }
 .btn-primary { background: #1a73e8; color: #fff; margin-top: 10px; }
 .btn-primary:hover { background: #1557b0; }
+.btn-primary:disabled { opacity: 0.5; cursor: default; }
+.btn-primary:disabled:hover { background: #1a73e8; }
 .btn-secondary { background: #2a2a2a; color: #ccc; }
 .btn-secondary:hover { background: #333; }
-.state-translating, .state-ready { text-align: center; }
+.state-translating { text-align: center; }
 .state-translating .state-text { color: #4CAF50; font-weight: 600; margin-bottom: 8px; }
 .progress-track {
   background: #2a2a2a;
@@ -56,142 +104,189 @@ body {
   border-radius: 4px;
   transition: width 0.3s;
 }
-.footer {
+.settings-body { margin-top: 12px; }
+.slider-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+input[type="range"] {
+  flex: 1;
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  background: #333;
+  border-radius: 2px;
+  outline: none;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #4CAF50;
+  cursor: pointer;
+  border: 2px solid #0f0f0f;
+  box-shadow: 0 0 0 1px #4CAF50;
+}
+.size-value {
+  font-size: 14px;
+  font-weight: 600;
+  color: #4CAF50;
+  min-width: 32px;
+  text-align: center;
+}
+.preview-box {
+  margin-top: 10px;
+  background: #0f0f0f;
+  border-radius: 6px;
+  padding: 10px 14px;
+  text-align: center;
+}
+.preview-box .en { color: #fff; font-weight: 600; }
+.preview-box .ar { color: #fff; font-weight: 700; direction: rtl; unicode-bidi: embed; }
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.toggle {
+  position: relative;
+  width: 40px;
+  height: 22px;
+  background: #333;
+  border-radius: 11px;
+  cursor: pointer;
+  transition: background 0.2s;
+  flex-shrink: 0;
+}
+.toggle.on { background: #4CAF50; }
+.toggle::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.2s;
+}
+.toggle.on::after { transform: translateX(18px); }
+.about-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-top: 16px;
-  padding-top: 12px;
-  border-top: 1px solid #2a2a2a;
-}
-.footer-version { font-size: 11px; color: #555; }
-.footer-settings {
-  background: none;
-  border: 1px solid #333;
+  font-size: 12px;
   color: #888;
-  padding: 4px 12px;
-  border-radius: 4px;
-  font-size: 11px;
-  cursor: pointer;
 }
-.footer-settings:hover { background: #2a2a2a; color: #ccc; }
+.about-row .name { color: #aaa; font-weight: 500; }
+.save-toast {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #2a2a2a;
+  color: #4CAF50;
+  padding: 6px 14px;
+  border-radius: 6px;
+  font-size: 12px;
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+.save-toast.show { opacity: 1; }
+.save-toast.error { color: #ef5350; }
+.error-bar {
+  display: none;
+  margin-top: 8px;
+  background: #2a1a1a;
+  border: 1px solid #5a2a2a;
+  border-radius: 6px;
+  padding: 8px 12px;
+  cursor: pointer;
+  user-select: none;
+  font-size: 11px;
+}
+.error-bar.has-errors { display: block; }
+.error-summary { color: #ef5350; font-weight: 600; font-size: 11px; }
+.error-list { display: none; margin-top: 6px; max-height: 120px; overflow-y: auto; }
+.error-list.open { display: block; }
+.error-item {
+  padding: 4px 0;
+  border-top: 1px solid #3a2a2a;
+  font-size: 10px;
+  color: #cc8888;
+  line-height: 1.4;
+}
+.error-item:first-child { border-top: none; }
+.error-item .ctx { color: #aa6666; }
+.error-item .msg { color: #dd9999; }
+.error-item .time { color: #666; font-size: 9px; }
 </style>
 </head>
 <body>
-  <div class="header">
-    <div class="logo">
-      <svg viewBox="0 0 100 100" fill="none">
-        <rect width="100" height="100" rx="20" fill="#1a73e8"/>
-        <path d="M30 55 L45 38 L38 55 L55 55 L40 72 L47 55 Z" fill="#fff" opacity="0.95"/>
-        <text x="72" y="72" font-size="48" font-weight="bold" fill="#fff" font-family="sans-serif">ع</text>
-      </svg>
+
+<div class="header">
+  <div class="logo">
+    <svg viewBox="0 0 100 100" fill="none">
+      <rect width="100" height="100" rx="20" fill="#1a73e8"/>
+      <path d="M30 55 L45 38 L38 55 L55 55 L40 72 L47 55 Z" fill="#fff" opacity="0.95"/>
+      <text x="72" y="72" font-size="48" font-weight="bold" fill="#fff" font-family="sans-serif">ع</text>
+    </svg>
+  </div>
+  <div class="header-text">
+    <div class="title">AraSub</div>
+    <div class="tagline">English → Arabic Subtitles</div>
+  </div>
+</div>
+
+<main id="main-content"></main>
+
+<div class="card" id="settings-card">
+  <h2 style="margin-bottom:0">Settings</h2>
+  <div class="settings-body" id="settings-body">
+    <div class="form-group" style="margin-top:12px">
+      <label>Subtitle Font Size</label>
+      <div class="slider-row">
+        <input type="range" id="fontSize" min="14" max="44" value="18" step="1">
+        <span class="size-value" id="sizeDisplay">18</span>
+      </div>
+      <div class="preview-box" id="preview">
+        <div class="en" id="previewEn" style="font-size:18px">Hello, how are you today?</div>
+        <div class="ar" id="previewAr" style="font-size:21px">مرحبًا، كيف حالك اليوم؟</div>
+      </div>
     </div>
-    <div class="header-text">
-      <div class="title">AraSub</div>
-      <div class="tagline">English → Arabic Subtitles</div>
+    <div class="form-group">
+      <div class="toggle-row">
+        <label style="margin-bottom:0">Sentence Highlight</label>
+        <div class="toggle on" id="sentenceToggle"></div>
+      </div>
+    </div>
+    <div class="form-group">
+      <div class="toggle-row">
+        <label style="margin-bottom:0">Mixed Subtitle</label>
+        <div class="toggle" id="mixedToggle"></div>
+      </div>
     </div>
   </div>
+</div>
 
-  <main id="main-content">
-    <div class="state-empty">
-      <div class="state-icon">
-        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#888" stroke-width="1.5">
-          <path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19.13C5.12 19.56 12 19.56 12 19.56s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.25 29 29 0 0 0-.46-5.43z"/>
-          <polygon points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02" fill="#888"/>
-        </svg>
-      </div>
-      <p class="state-text">Navigate to a YouTube video to get started</p>
-    </div>
-  </main>
+<div class="card">
+  <div class="about-row">
+    <span class="name">AraSub — English to Arabic Subtitles</span>
+    <span class="size-value" id="version" style="font-size:11px">v1.0.0</span>
+  </div>
+</div>
 
-  <footer class="footer">
-    <span class="footer-version" id="footer-version">v0.1.0</span>
-    <button class="footer-settings" id="btn-settings">Settings</button>
-  </footer>
+<div class="error-bar" id="error-bar">
+  <div class="error-summary" id="error-summary"></div>
+  <div class="error-list" id="error-list"></div>
+</div>
 
-  <script>
-    function escapeHtml(t) {
-      return t.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
-    }
+<div class="save-toast" id="toast">✓ Saved</div>
 
-    function renderContent(status, progress) {
-      switch (status) {
-        case 'not_video_page':
-          return `<div class="state-empty">
-            <div class="state-icon">
-              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#888" stroke-width="1.5">
-                <path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19.13C5.12 19.56 12 19.56 12 19.56s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.25 29 29 0 0 0-.46-5.43z"/>
-                <polygon points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02" fill="#888"/>
-              </svg>
-            </div>
-            <p class="state-text">Navigate to a YouTube video to get started</p>
-            <button class="btn btn-primary" id="btn-open-youtube">Open YouTube</button>
-          </div>`;
-        case 'no_subtitle':
-          return `<div class="state-empty">
-            <div class="state-icon">
-              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="1.5">
-                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
-                <line x1="12" y1="9" x2="12" y2="13"/>
-                <line x1="12" y1="17" x2="12.01" y2="17"/>
-              </svg>
-            </div>
-            <p class="state-text">No English subtitles available for this video</p>
-            <p class="state-hint">Try a video with English CC or auto-generated subtitles.</p>
-          </div>`;
-        case 'translating': {
-          const p = Math.max(0, Math.min(100, progress ?? 0));
-          return `<div class="state-translating">
-            <p class="state-text">Translating... ${p}%</p>
-            <div class="progress-track">
-              <div class="progress-bar" style="width:${p}%"></div>
-            </div>
-          </div>`;
-        }
-        case 'ready':
-          return `<div class="state-ready">
-            <p class="state-text" style="color:#4CAF50;font-weight:600">✓ Subtitles ready</p>
-            <p style="color:#888;font-size:11px;margin-top:4px">Arabic translations are live</p>
-            <button class="btn btn-secondary" id="btn-settings-alt" style="margin-top:10px">Settings</button>
-          </div>`;
-        default:
-          return `<div class="state-empty"><p class="state-text">Status: ${escapeHtml(status)}</p></div>`;
-      }
-    }
-
-    const main = document.getElementById('main-content');
-    const versionEl = document.getElementById('footer-version');
-
-    document.addEventListener('DOMContentLoaded', () => {
-      versionEl.textContent = 'v' + (chrome.runtime.getManifest().version || '0.1.0');
-
-      chrome.storage.local.get('subtitleStatus', (r) => {
-        const status = typeof r.subtitleStatus === 'object' ? r.subtitleStatus?.status : (r.subtitleStatus || 'not_video_page');
-        const progress = typeof r.subtitleStatus === 'object' ? r.subtitleStatus?.progress : undefined;
-        main.innerHTML = renderContent(status, progress);
-        document.getElementById('btn-open-youtube')?.addEventListener('click', () => {
-          chrome.tabs.create({ url: 'https://www.youtube.com' });
-        });
-        document.getElementById('btn-settings')?.addEventListener('click', () => {
-          chrome.runtime.openOptionsPage();
-        });
-        document.getElementById('btn-settings-alt')?.addEventListener('click', () => {
-          chrome.runtime.openOptionsPage();
-        });
-      });
-    });
-
-    chrome.storage.onChanged.addListener((changes, area) => {
-      if (area === 'local' && changes.subtitleStatus) {
-        const s = changes.subtitleStatus.newValue;
-        const status = typeof s === 'object' ? s?.status : (s || 'not_video_page');
-        const progress = typeof s === 'object' ? s?.progress : undefined;
-        main.innerHTML = renderContent(status, progress);
-        document.getElementById('btn-settings-alt')?.addEventListener('click', () => {
-          chrome.runtime.openOptionsPage();
-        });
-      }
-    });
-  </script>
+<script src="popup.js"></script>
 </body>
 </html>

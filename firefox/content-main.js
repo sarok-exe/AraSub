@@ -1,5 +1,7 @@
 (function () {
   "use strict";
+  if (window.__ARA_MAIN__) return;
+  window.__ARA_MAIN__ = true;
   const b = /\/youtubei\/v1\/player/,
     f = /\/api\/timedtext/,
     E = "__ARA_SUBTITLE_XML__",

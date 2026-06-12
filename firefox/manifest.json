@@ -42,15 +42,7 @@
    },
    "manifest_version": 3,
    "name": "AraSub — English to Arabic Subtitles",
-   "options_ui": {
-      "page": "options.html",
-      "open_in_tab": true
-   },
-   "permissions": [ "storage" ],
-   "sidebar_action": {
-      "default_panel": "sidepanel.html",
-      "open_at_install": false
-   },
+   "permissions": [ "storage", "activeTab" ],
    "version": "1.0.0",
    "web_accessible_resources": [
       {

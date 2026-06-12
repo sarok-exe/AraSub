@@ -12,14 +12,9 @@
       "type": "module"
    },
    "content_scripts": [ {
-      "js": [ "content-main.js" ],
-      "matches": [ "https://www.youtube.com/*" ],
-      "run_at": "document_start",
-      "world": "MAIN"
-   }, {
       "js": [ "content-isolated.js" ],
       "matches": [ "https://www.youtube.com/*" ],
-      "run_at": "document_idle"
+      "run_at": "document_start"
    } ],
    "description": "Arabic bilingual subtitles for YouTube. Learn English with translated Arabic subtitles.",
    "host_permissions": [ "https://www.youtube.com/*", "https://translate.googleapis.com/*", "https://api.mymemory.translated.net/*", "https://lingva.ml/*", "https://api.dictionaryapi.dev/*" ],
@@ -30,11 +25,7 @@
    },
    "manifest_version": 3,
    "name": "AraSub — English to Arabic Subtitles",
-   "options_page": "options.html",
-   "permissions": [ "storage", "sidePanel" ],
-   "side_panel": {
-      "default_path": "sidepanel.html"
-   },
+   "permissions": [ "storage", "activeTab" ],
    "version": "1.0.0",
    "web_accessible_resources": [ {
       "matches": [ "https://www.youtube.com/*" ],
