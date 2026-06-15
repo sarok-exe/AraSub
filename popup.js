@@ -360,6 +360,14 @@ function loadVocab() {
     bgColor.addEventListener('input', () => { saveSetting('bgColor', bgColor.value); notifyStyleChange(); });
   }
 
+  // Subtitle Animation
+  setupSlider('sub-animation-speed', 'animSpeedDisplay', 'subAnimationSpeed', (v) => v + 'ms');
+  const animSelect = document.getElementById('sub-animation');
+  if (animSelect) {
+    chrome.storage.local.get('subAnimation', (r) => { if (r.subAnimation) animSelect.value = r.subAnimation; });
+    animSelect.addEventListener('change', () => { saveSetting('subAnimation', animSelect.value); notifyStyleChange(); });
+  }
+
   // TTS
   const ttsToggle = document.getElementById('tts-toggle');
   const ttsVoice = document.getElementById('tts-voice');

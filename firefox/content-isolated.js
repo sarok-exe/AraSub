@@ -16,6 +16,8 @@
     et = `${ee}SUBTITLE_JSON3__`,
     tt = `${ee}REQUEST_INITIAL_PLAYER__`,
     sl = `${ee}SET_LANG__`,
+    TR = `${ee}REQUEST_TRANSCRIPT__`,
+    TS = `${ee}TRANSCRIPT_RESULT__`,
     Se = 1500,
     nt = { targetLanguage: "ar" },
     xe = {
@@ -384,12 +386,28 @@
     text-align: center;
     border-left: var(--sentence-highlight-border, 3px solid #4CAF50);
     padding-left: 16px;
-    transition: opacity 0.15s ease, border-left 0.15s ease;
-    opacity: 1;
+    transition: border-left 0.15s ease;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
   }
 
-  #langtube-subtitle-container.fade-out { opacity: 0; }
+  @keyframes anm-fade-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes anm-fade-out { from { opacity: 1; } to { opacity: 0; } }
+  @keyframes anm-slide-up-in { from { transform: translateY(16px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+  @keyframes anm-slide-up-out { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-16px); opacity: 0; } }
+  @keyframes anm-slide-down-in { from { transform: translateY(-16px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+  @keyframes anm-slide-down-out { from { transform: translateY(0); opacity: 1; } to { transform: translateY(16px); opacity: 0; } }
+  @keyframes anm-scale-in { from { transform: scale(0.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @keyframes anm-scale-out { from { transform: scale(1); opacity: 1; } to { transform: scale(0.7); opacity: 0; } }
+
+  #langtube-subtitle-container.anm { animation-fill-mode: forwards; animation-duration: var(--anm-duration, 0.15s); }
+  #langtube-subtitle-container.anm-fade.anm-leave { animation-name: anm-fade-out; }
+  #langtube-subtitle-container.anm-fade.anm-enter { animation-name: anm-fade-in; }
+  #langtube-subtitle-container.anm-slide-up.anm-leave { animation-name: anm-slide-up-out; }
+  #langtube-subtitle-container.anm-slide-up.anm-enter { animation-name: anm-slide-up-in; }
+  #langtube-subtitle-container.anm-slide-down.anm-leave { animation-name: anm-slide-down-out; }
+  #langtube-subtitle-container.anm-slide-down.anm-enter { animation-name: anm-slide-down-in; }
+  #langtube-subtitle-container.anm-scale.anm-leave { animation-name: anm-scale-out; }
+  #langtube-subtitle-container.anm-scale.anm-enter { animation-name: anm-scale-in; }
 
   .subtitle-original {
     color: var(--sub-text-color, #ffffff);
@@ -508,6 +526,7 @@
   :host(.fullscreen) .subtitle-mixed { font-size: calc(var(--sub-size) * 1.25); }
 `;
 
+  let _animType = "fade", _animSpeed = 150;
   let F = null, M = 0, _ = [], B = !1, w = null, v = null, D = null, k = null, X = "", E = null, z = null, G = null, q = null, I = nt.targetLanguage, y = Et(), H = null, Ge = "not_video_page", ttsEnabled = !1, ttsVoice = null, ttsRate = 1;
 
   function x(e, t) {
@@ -545,15 +564,26 @@
   function J(e, t) {
     if (!w) return;
     const n = w.querySelector("#langtube-subtitle-container");
-    n && (Z(), n.classList.add("fade-out"),
-      setTimeout(() => {
+    n && (Z(),
+      n.style.setProperty("--anm-duration", (_animSpeed / 1000) + "s"),
+      (function() {
         const o = (e.translatedText ?? "") || (Ge === "translating" ? e.text : "");
         let a = dt(e.text, o, e);
         const i = y.looping && y.segment !== null && y.segment.start === e.start && y.segment.duration === e.duration;
         (a += `<span class="${i ? "loop-icon active" : "loop-icon"}" data-loop-start="${e.start}" data-loop-duration="${e.duration}" title="Loop this sentence">Loop</span>`);
         i && (a += Cn(y.speed));
-        (n.innerHTML = a), n.classList.remove("fade-out");
-      }, 40), (k = e), (X = t ?? He(e)));
+        if (_animType !== "none") {
+          n.classList.remove("anm", "anm-" + _animType, "anm-leave", "anm-enter");
+          n.classList.add("anm", "anm-" + _animType, "anm-leave");
+          setTimeout(() => {
+            n.innerHTML = a;
+            n.classList.replace("anm-leave", "anm-enter");
+            setTimeout(() => n.classList.remove("anm", "anm-" + _animType, "anm-enter"), _animSpeed);
+          }, _animSpeed);
+        } else {
+          n.innerHTML = a;
+        }
+      })(), (k = e), (X = t ?? He(e)));
     if (ttsEnabled && e.text) {
       const txt = (e.translatedText && !/[\u0600-\u06FF]/.test(e.translatedText) ? e.text + ". " + e.translatedText : e.text).replace(/<[^>]*>/g, "").trim();
       if (txt) {
@@ -620,7 +650,7 @@
   }
   document.addEventListener("fullscreenchange", hn);
 
-  const je = 15, mn = 200;
+  const je = 15, mn = 0;
 
   async function fe(e, t, n) {
     const r = wn(e);
@@ -648,12 +678,20 @@
 
   async function bn(e, t, n, r) {
     let o = 0;
-    for (const a of t) {
-      if (r !== M) return o;
-      try {
-        const i = await chrome.runtime.sendMessage({ type: "TRANSLATE", payload: { texts: [a], targetLang: n } });
-        i.success && i.data && (Ke(e, a, i.data.translated.trim()), o++);
-      } catch {}
+    const CON = 10;
+    for (let i = 0; i < t.length; i += CON) {
+      const batch = t.slice(i, i + CON);
+      const results = await Promise.all(batch.map(async (a) => {
+        if (r !== M) return null;
+        try {
+          const p = await chrome.runtime.sendMessage({ type: "TRANSLATE", payload: { texts: [a], targetLang: n } });
+          if (p.success && p.data) return { text: a, translated: p.data.translated.trim() };
+        } catch {}
+        return null;
+      }));
+      for (const res of results) {
+        if (res) { Ke(e, res.text, res.translated); o++; }
+      }
     }
     return o;
   }
@@ -784,6 +822,19 @@
       if (t)
         if (t.type === Ze) { const n = t.payload; vn(n.xml, n.track).catch((r) => { console.warn("[AraSub] handleSubtitleXML error:", r); }); }
         else if (t.type === et) { const n = t.payload; Sn(n.json3, { ...n.track, translatedJson3: n.translatedJson3, translatedTrack: n.translatedTrack }).catch((r) => { console.warn("[AraSub] handleSubtitleJson3 error:", r); }); }
+        else if (t.type === TR) {
+          const vid = t.videoId, rid = t.requestId;
+          if (!vid) return;
+          const respond = (data) => window.postMessage({ type: TS, data, requestId: rid }, "*");
+          fetch(`https://youtubetranscript.com/api?vid=${encodeURIComponent(vid)}&lang=en`)
+            .then((res) => { if (!res.ok) throw new Error("HTTP " + res.status); return res.json(); })
+            .then((data) => respond(JSON.stringify(data)))
+            .catch(() => {
+              chrome.runtime.sendMessage({ type: "PROXY_TRANSCRIPT", payload: { videoId: vid } })
+                .then((r) => respond(r.success && r.data ? r.data.raw : null))
+                .catch(() => respond(null));
+            });
+        }
         else if (t.type === "__ARA_TIMING__") { _pt = t.t; _ps = t.ps; }
         else t.type === Qe && kn(t.payload).catch((n) => { console.warn("[AraSub] handleCaptionTracks error:", n); });
     }));
@@ -861,7 +912,7 @@
     }
   }
 
-  async function Ye(word) {
+  async function _saveWord(word) {
     try {
       await chrome.runtime.sendMessage({ type: "SAVE_WORD", payload: { word } });
       const btn = H && H.querySelector(".word-popup-save-btn");
@@ -896,7 +947,7 @@
     const xb = p.querySelector(".word-popup-explain-btn");
     xb && xb.addEventListener("click", (g) => { g.stopPropagation(); Oe(n); });
     const sb = p.querySelector(".word-popup-save-btn");
-    sb && sb.addEventListener("click", (g) => { g.stopPropagation(); Ye(n); });
+    sb && sb.addEventListener("click", (g) => { g.stopPropagation(); _saveWord(n); });
   }
 
   function Mn() {
@@ -908,11 +959,13 @@
       document.addEventListener("keydown", (e) => { e.key === "Escape" && H && Z(); }));
   }
 
-  chrome.storage.local.get(["ttsEnabled","ttsVoice","ttsRate","subDelay","fontFamily","textColor","bgColor","bgOpacity","subPosition"], function(st) {
+  chrome.storage.local.get(["ttsEnabled","ttsVoice","ttsRate","subDelay","fontFamily","textColor","bgColor","bgOpacity","subPosition","subAnimation","subAnimationSpeed"], function(st) {
     ttsEnabled = !!st.ttsEnabled;
     ttsVoice = st.ttsVoice || null;
     ttsRate = (st.ttsRate || 10) / 10;
     if (st.subDelay) window.__araSubDelay = parseFloat(st.subDelay);
+    if (st.subAnimation) _animType = st.subAnimation;
+    if (st.subAnimationSpeed != null) _animSpeed = st.subAnimationSpeed;
     if (v) {
       const root = w?.host;
       if (st.fontFamily && root) root.style.setProperty("--sub-font-family", st.fontFamily);
@@ -941,7 +994,7 @@
     }),
     chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
       if (msg.type === "STYLE_CHANGED") {
-        chrome.storage.local.get(["subtitleFontSize","fontFamily","textColor","bgColor","bgOpacity","subPosition","subDelay","ttsEnabled","ttsVoice","ttsRate"], function(st) {
+        chrome.storage.local.get(["subtitleFontSize","fontFamily","textColor","bgColor","bgOpacity","subPosition","subDelay","ttsEnabled","ttsVoice","ttsRate","subAnimation","subAnimationSpeed"], function(st) {
           if (!v) return;
           const root = w.host;
           if (st.subtitleFontSize) root.style.setProperty("--sub-size", st.subtitleFontSize + "px");
@@ -952,6 +1005,8 @@
           if (st.fontFamily) root.style.setProperty("--sub-font-family", st.fontFamily);
           if (st.ttsEnabled) { ttsEnabled = true; ttsVoice = st.ttsVoice || null; ttsRate = (st.ttsRate || 10) / 10; }
           else { ttsEnabled = false; speechSynthesis.cancel(); }
+          if (st.subAnimation) _animType = st.subAnimation;
+          if (st.subAnimationSpeed != null) _animSpeed = st.subAnimationSpeed;
         });
         sendResponse({ success: true }); return true;
       }

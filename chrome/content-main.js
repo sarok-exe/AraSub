@@ -8,7 +8,9 @@
     A = "__ARA_SUBTITLE_JSON3__",
     T = "__ARA_CAPTION_TRACKS__",
     C = "__ARA_REQUEST_INITIAL_PLAYER__",
-    SL = "__ARA_SET_LANG__";
+    SL = "__ARA_SET_LANG__",
+    RT = "__ARA_REQUEST_TRANSCRIPT__",
+    RS = "__ARA_TRANSCRIPT_RESULT__";
   let _targetLang = "ar";
   function _(e) {
     try {
@@ -60,13 +62,24 @@
   function potUrl(e) {
     return _pot ? addPot(e) : e;
   }
-  async function I(e) {
+  let _iBusy = false;
+  async function I(e, _internal) {
+    if (!_internal && _iBusy) { console.log("[AraSub] I() already in progress, skipping"); return; }
+    if (!_internal) _iBusy = true;
     _captionTracks = e;
+    try {
     const t = P(e);
     if (!t) {
       console.log("[AraSub] No English track found among", e.length, "tracks");
-      const n = { type: T, payload: e };
+      const n = { type: T, payload: e.map(r => r.baseUrl && _pot ? {...r, baseUrl: addPot(r.baseUrl)} : r) };
       ((u = n), window.postMessage(n, "*"));
+      return;
+    }
+    const pageData = X();
+    if (pageData) {
+      console.log("[AraSub] Using preloaded transcript from page data");
+      const g = { type: A, payload: { json3: JSON.stringify(pageData), track: { languageCode: t.languageCode, name: t.name?.simpleText || t.languageCode } } };
+      ((u = g), window.postMessage(g, "*"));
       return;
     }
     console.log("[AraSub] Fetching subtitle json3/XML for", t.languageCode);
@@ -117,19 +130,21 @@
         console.log("[AraSub] 429 without pot, waiting for YouTube player request...");
         for (let w = 0; w < 20 && !_pot; w++)
           await new Promise((r) => setTimeout(r, 500));
-        if (_pot) return I(e);
+        if (_pot) return I(e, true);
       }
       const xmlUrl = captUrl({ fmt: "srv1", lang: t.languageCode }) || potUrl(t.baseUrl),
         c = await d(xmlUrl),
         r = await c.text();
       if (!c.ok || !r || r.length === 0) {
-        (console.warn(
-          "[AraSub] Subtitle XML fetch failed:",
-          c.status,
-          "body:",
-          r.length,
-        ),
-          window.postMessage({ type: T, payload: e }, "*"));
+        console.warn("[AraSub] Subtitle XML fetch failed:", c.status, "body:", r.length);
+        const g = await Y(l);
+        if (g) {
+          console.log("[AraSub] Recovered via youtubetranscript.com");
+          const w = { type: A, payload: { json3: JSON.stringify(g), track: { languageCode: t.languageCode, name: t.name?.simpleText || t.languageCode } } };
+          ((u = w), window.postMessage(w, "*"));
+          return;
+        }
+        window.postMessage({ type: T, payload: e.map(r => r.baseUrl && _pot ? {...r, baseUrl: addPot(r.baseUrl)} : r) }, "*");
         return;
       }
       console.log("[AraSub] ✅ Got subtitle XML:", r.length, "bytes");
@@ -145,9 +160,63 @@
       };
       ((u = h), window.postMessage(h, "*"));
     } catch (n) {
-      (console.warn("[AraSub] Subtitle XML fetch error:", n),
-        window.postMessage({ type: T, payload: e }, "*"));
+      console.warn("[AraSub] Subtitle fetch error:", n);
+      const g = await Y(l);
+      if (g) {
+        console.log("[AraSub] Recovered via youtubetranscript.com (catch)");
+        const w = { type: A, payload: { json3: JSON.stringify(g), track: { languageCode: t.languageCode, name: t.name?.simpleText || t.languageCode } } };
+        ((u = w), window.postMessage(w, "*"));
+        return;
+      }
+      window.postMessage({ type: T, payload: e.map(r => r.baseUrl && _pot ? {...r, baseUrl: addPot(r.baseUrl)} : r) }, "*");
     }
+  } finally {
+    _iBusy = false;
+  }
+}
+  let _Yrq = {};
+  let _Yrid = 0;
+  function Z(e, rid) {
+    const t = _Yrq[rid];
+    delete _Yrq[rid];
+    if (t) t(e);
+  }
+  async function Y(e) {
+    if (!e) return null;
+    const rid = ++_Yrid;
+    console.log("[AraSub] Requesting transcript via ISOLATED for:", e, "(rid:", rid, ")");
+    window.postMessage({ type: RT, videoId: e, requestId: rid }, "*");
+    const t = await Promise.race([
+      new Promise((n) => { _Yrq[rid] = n; }),
+      new Promise((_, n) => setTimeout(() => n(new Error("Transcript timeout")), 1e4)),
+    ]);
+    try {
+      const n = JSON.parse(t);
+      if (!n?.segments || !n.segments.length) { console.warn("[AraSub] youtubetranscript.com: 0 segments"); return null; }
+      console.log("[AraSub] Got", n.segments.length, "segments from youtubetranscript.com");
+      return { events: n.segments.map((r) => ({ tStartMs: Math.round((r.start || 0) * 1e3), dDurationMs: Math.round(((r.duration || 0) || 1) * 1e3), segs: [{ utf8: r.text || "" }] })) };
+    } catch (r) { console.warn("[AraSub] youtubetranscript.com error:", r); return null; }
+  }
+  function X(e) {
+    try {
+      const t = window.ytInitialData;
+      if (!t) return null;
+      const n = t?.engagementPanels ?? [];
+      for (const r of n) {
+        const o = r?.engagementPanelSectionListRenderer;
+        if (!o || o?.panelIdentifier !== "engagement-panel-searchable-transcript") continue;
+        const a = o?.content?.sectionListRenderer?.contents?.[0]?.transcriptSegmentListRenderer?.initialSegments ?? [];
+        if (!a.length) continue;
+        const i = a.map((c) => {
+          const f = c?.transcriptSegmentRenderer;
+          if (!f) return null;
+          const p = parseInt(f?.startMs ?? "0"), l = parseInt(f?.endMs ?? "0"), h = f?.snippet?.runs?.map((d) => d.text).join("") || f?.snippet?.text || "";
+          return h.trim() ? { tStartMs: p, dDurationMs: Math.max(l - p, 100) || 100, segs: [{ utf8: h.trim() }] } : null;
+        }).filter(Boolean);
+        if (i.length > 0) { console.log("[AraSub] Extracted", i.length, "segments from page data"); return { events: i }; }
+      }
+    } catch (r) { console.warn("[AraSub] Page extraction error:", r); }
+    return null;
   }
   function S(e, t) {
     try {
@@ -406,26 +475,13 @@
   }
   function L() {
     const e = _(location.href);
-    e &&
-      ((e === l && i) ||
-        ((l = e),
-        (i = !1),
-        console.log("[AraSub] Init for video:", e),
-        k(e).catch((t) => {
-          console.warn("[AraSub] fetchFreshCaptionTracks error:", t);
-        })));
+    e && !p && ((l = e), (i = !1), (u = null), console.log("[AraSub] Init for video:", e),
+      k(e).catch((t) => { console.warn("[AraSub] fetchFreshCaptionTracks error:", t); }));
   }
   (L(),
     document.addEventListener("yt-navigate-finish", () => {
-      if (_(location.href) === l && (i || p)) {
-        console.log("[AraSub] SPA navigation — same video, skip re-init");
-        return;
-      }
-      (console.log("[AraSub] SPA navigation — re-init"),
-        (l = null),
-        (i = !1),
-        (u = null),
-        L());
+      console.log("[AraSub] SPA navigation — re-init");
+      L();
     }),
     window.addEventListener("message", (e) => {
       if (e.source !== window) return;
@@ -435,6 +491,8 @@
         i && u
           ? (console.log("[AraSub] Re-sending cached subtitle data to ISOLATED"), window.postMessage(u, "*"))
           : i || L();
+      } else if (d?.type === RS && d.data != null) {
+        Z(d.data, d.requestId);
       } else if (d?.type === SL && d.lang) {
         _targetLang = d.lang;
         console.log("[AraSub] Target language set to:", _targetLang);

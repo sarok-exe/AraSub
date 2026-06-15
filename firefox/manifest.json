@@ -17,7 +17,7 @@
       "run_at": "document_start"
    } ],
    "description": "Bilingual subtitles for YouTube. Learn any language with translated subtitles, AI explanations, and Anki export.",
-   "host_permissions": [ "https://www.youtube.com/*", "https://translate.googleapis.com/*", "https://api.mymemory.translated.net/*", "https://lingva.ml/*", "https://api.dictionaryapi.dev/*", "http://127.0.0.1/*" ],
+   "host_permissions": [ "https://www.youtube.com/*", "https://translate.googleapis.com/*", "https://api.mymemory.translated.net/*", "https://lingva.ml/*", "https://api.dictionaryapi.dev/*", "https://youtubetranscript.com/*", "http://127.0.0.1/*" ],
    "icons": {
       "128": "assets/icons/icon-128.png",
       "16": "assets/icons/icon-16.png",

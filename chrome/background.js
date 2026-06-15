@@ -219,6 +219,15 @@ chrome.runtime.onMessage.addListener((r, e, t) => {
       });
       return true;
     }
+    case "PROXY_TRANSCRIPT": {
+      const vid = r.payload?.videoId;
+      if (!vid) { t({ success: !1, error: "no videoId" }); return; }
+      fetch(`https://youtubetranscript.com/api?vid=${encodeURIComponent(vid)}&lang=en`)
+        .then((res) => res.ok ? res.json() : Promise.reject("HTTP " + res.status))
+        .then((data) => t({ success: !0, data: { raw: JSON.stringify(data) } }))
+        .catch((err) => t({ success: !1, error: String(err) }));
+      return true;
+    }
     case "TRANSLATE": {
       const { texts: n, targetLang: o } = r.payload,
         i = n.join("\n");

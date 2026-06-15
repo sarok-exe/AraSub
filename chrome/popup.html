@@ -396,6 +396,27 @@ input[type="text"]:focus, input[type="password"]:focus { border-color: #4CAF50; 
   </div>
 
   <div class="card">
+    <h2>Subtitle Animation</h2>
+    <div class="form-group">
+      <label>Animation Type</label>
+      <select id="sub-animation">
+        <option value="fade">Fade</option>
+        <option value="slide-up">Slide Up</option>
+        <option value="slide-down">Slide Down</option>
+        <option value="scale">Scale</option>
+        <option value="none">None</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Speed (ms)</label>
+      <div class="slider-row">
+        <input type="range" id="sub-animation-speed" min="50" max="500" value="150" step="10">
+        <span class="size-value" id="animSpeedDisplay">150ms</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
     <h2>Read Aloud (TTS)</h2>
     <p style="font-size:11px;color:#888;margin-bottom:8px">Automatically read subtitles aloud using your browser's TTS.</p>
     <div class="toggle-row">
