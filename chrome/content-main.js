@@ -7,7 +7,9 @@
     E = "__ARA_SUBTITLE_XML__",
     A = "__ARA_SUBTITLE_JSON3__",
     T = "__ARA_CAPTION_TRACKS__",
-    C = "__ARA_REQUEST_INITIAL_PLAYER__";
+    C = "__ARA_REQUEST_INITIAL_PLAYER__",
+    SL = "__ARA_SET_LANG__";
+  let _targetLang = "ar";
   function _(e) {
     try {
       const t = new URL(e);
@@ -55,7 +57,11 @@
     }
   }
   const d = window.fetch;
+  function potUrl(e) {
+    return _pot ? addPot(e) : e;
+  }
   async function I(e) {
+    _captionTracks = e;
     const t = P(e);
     if (!t) {
       console.log("[AraSub] No English track found among", e.length, "tracks");
@@ -65,10 +71,11 @@
     }
     console.log("[AraSub] Fetching subtitle json3/XML for", t.languageCode);
     try {
-      const n = S(t.baseUrl, "json3"),
-        s = await d(n),
+      const json3Url = captUrl({ fmt: "json3", lang: t.languageCode }) || S(potUrl(t.baseUrl), "json3"),
+        tlangUrl = captUrl({ fmt: "json3", lang: t.languageCode, tlang: _targetLang }),
+        s = await d(json3Url),
         a = await s.text(),
-        o = await M(t.baseUrl);
+        o = tlangUrl ? await M(tlangUrl, true) : await M(potUrl(t.baseUrl));
       if (s.ok && a && a.length > 0 && w(a)) {
         (console.log("[AraSub] ✅ Got subtitle json3:", a.length, "bytes"),
           o &&
@@ -89,8 +96,8 @@
               ? {
                   translatedJson3: o,
                   translatedTrack: {
-                    languageCode: "ar",
-                    name: "YouTube Arabic subtitle",
+                    languageCode: _targetLang,
+                    name: "YouTube translated subtitle",
                     source: "youtube-tlang",
                   },
                 }
@@ -106,7 +113,14 @@
         "body:",
         a.length,
       );
-      const c = await d(t.baseUrl),
+      if (s.status === 429 && !_pot) {
+        console.log("[AraSub] 429 without pot, waiting for YouTube player request...");
+        for (let w = 0; w < 20 && !_pot; w++)
+          await new Promise((r) => setTimeout(r, 500));
+        if (_pot) return I(e);
+      }
+      const xmlUrl = captUrl({ fmt: "srv1", lang: t.languageCode }) || potUrl(t.baseUrl),
+        c = await d(xmlUrl),
         r = await c.text();
       if (!c.ok || !r || r.length === 0) {
         (console.warn(
@@ -157,9 +171,9 @@
       return `${e}${n}fmt=json3&tlang=${encodeURIComponent(t)}`;
     }
   }
-  async function M(e) {
+  async function M(e, prebuilt = false) {
     try {
-      const t = R(e, "ar"),
+      const t = prebuilt ? e : R(potUrl(e), _targetLang),
         n = await d(t),
         s = await n.text();
       if (n.ok && s.length > 0 && w(s)) return s;
@@ -195,7 +209,7 @@
     i = !0;
     let n = null;
     try {
-      n = await M(e);
+      n = await M(captUrl({ fmt: "json3", lang: "en", tlang: _targetLang }) || addTlang(e, _targetLang), true);
     } catch {}
     console.log("[AraSub] Intercepted timedtext json3:", t.length, "bytes");
     const s = {
@@ -207,8 +221,8 @@
           ? {
               translatedJson3: n,
               translatedTrack: {
-                languageCode: "ar",
-                name: "YouTube Arabic subtitle",
+                languageCode: _targetLang,
+                name: "YouTube translated subtitle",
                 source: "youtube-tlang",
               },
             }
@@ -288,9 +302,46 @@
       console.warn("[AraSub] Player API call failed:", r);
     }
   }
+  let _pot = null;
+  let _fullTimedtextUrl = null;
+  let _captionTracks = null;
+  function captUrl(overrides = {}) {
+    if (!_fullTimedtextUrl) return null;
+    try {
+      const t = new URL(_fullTimedtextUrl);
+      if (!t.searchParams.get("pot")) return null;
+      for (const [k, v] of Object.entries(overrides))
+        t.searchParams.set(k, v);
+      return t.toString();
+    } catch { return null; }
+  }
+  function addPot(e) {
+    try {
+      const t = new URL(e, location.href);
+      t.searchParams.set("pot", _pot);
+      return t.toString();
+    } catch {
+      return e;
+    }
+  }
+  function addTlang(e, t) {
+    try {
+      const n = new URL(e);
+      return (n.searchParams.set("tlang", t), n.toString());
+    } catch {
+      const n = e.includes("?") ? "&" : "?";
+      return `${e}${n}tlang=${encodeURIComponent(t)}`;
+    }
+  }
   window.fetch = async function (...e) {
-    const t = await d.apply(this, e),
-      n = typeof e[0] == "string" ? e[0] : e[0].url;
+    const n = typeof e[0] == "string" ? e[0] : e[0].url;
+    if (f.test(n))
+      try {
+        _fullTimedtextUrl = n;
+        const s = new URL(n, location.href), p = s.searchParams.get("pot");
+        p && (_pot = p);
+      } catch {}
+    const t = await d.apply(this, e);
     if (b.test(n) && !i) {
       const s = t.clone();
       try {
@@ -319,36 +370,40 @@
       t
     );
   };
-  const x = XMLHttpRequest.prototype.open,
-    j = XMLHttpRequest.prototype.send;
-  ((XMLHttpRequest.prototype.open = function (e, t, n, s, a) {
-    return (
-      (this.__ara_url = String(t)),
-      x.call(this, e, t, n ?? !0, s, a)
-    );
-  }),
-    (XMLHttpRequest.prototype.send = function (...e) {
-      const t = this.__ara_url;
+  try {
+    const x = XMLHttpRequest.prototype.open,
+      j = XMLHttpRequest.prototype.send;
+    ((XMLHttpRequest.prototype.open = function (e, t, n, s, a) {
       return (
-        t &&
-          (b.test(t) || f.test(t)) &&
-          !i &&
-          this.addEventListener("load", function () {
-            try {
-              if (f.test(t)) {
-                N(t, this.responseText).catch(() => {});
-                return;
-              }
-              const n = JSON.parse(this.responseText);
-              if (m(n) === l) {
-                const a = y(n);
-                a && ((i = !0), I(a).catch(() => {}));
-              }
-            } catch {}
-          }),
-        j.apply(this, e)
+        (this.__ara_url = String(t)),
+        x.call(this, e, t, n ?? !0, s, a)
       );
-    }));
+    }),
+      (XMLHttpRequest.prototype.send = function (...e) {
+        const t = this.__ara_url;
+        return (
+          t &&
+            (b.test(t) || f.test(t)) &&
+            !i &&
+            this.addEventListener("load", function () {
+              try {
+                if (f.test(t)) {
+                  N(t, this.responseText).catch(() => {});
+                  return;
+                }
+                const n = JSON.parse(this.responseText);
+                if (m(n) === l) {
+                  const a = y(n);
+                  a && ((i = !0), I(a).catch(() => {}));
+                }
+              } catch {}
+            }),
+          j.apply(this, e)
+        );
+      }));
+  } catch (e) {
+    console.warn("[AraSub] XHR patching failed, using fetch only:", e);
+  }
   function L() {
     const e = _(location.href);
     e &&
@@ -373,15 +428,21 @@
         L());
     }),
     window.addEventListener("message", (e) => {
-      e.source === window &&
-        e.data?.type === C &&
-        (console.log("[AraSub] Received fallback request from ISOLATED"),
+      if (e.source !== window) return;
+      const d = e.data;
+      if (d?.type === C) {
+        console.log("[AraSub] Received fallback request from ISOLATED");
         i && u
-          ? (console.log(
-              "[AraSub] Re-sending cached subtitle data to ISOLATED",
-            ),
-            window.postMessage(u, "*"))
-          : i || L());
+          ? (console.log("[AraSub] Re-sending cached subtitle data to ISOLATED"), window.postMessage(u, "*"))
+          : i || L();
+      } else if (d?.type === SL && d.lang) {
+        _targetLang = d.lang;
+        console.log("[AraSub] Target language set to:", _targetLang);
+        i = false;
+        u = null;
+        if (_captionTracks) I(_captionTracks);
+        else L();
+      }
     }));
   // AraSub Player Timing
   let _p = null;

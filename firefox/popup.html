@@ -145,7 +145,7 @@ input[type="range"]::-webkit-slider-thumb {
   text-align: center;
 }
 .preview-box .en { color: #fff; font-weight: 600; }
-.preview-box .ar { color: #fff; font-weight: 700; direction: rtl; unicode-bidi: embed; }
+.preview-box .tr { color: #4CAF50; font-weight: 700; }
 .toggle-row {
   display: flex;
   align-items: center;
@@ -224,6 +224,42 @@ input[type="range"]::-webkit-slider-thumb {
 .error-item .ctx { color: #aa6666; }
 .error-item .msg { color: #dd9999; }
 .error-item .time { color: #666; font-size: 9px; }
+select {
+  background: #2a2a2a;
+  color: #e0e0e0;
+  border: 1px solid #3a3a3a;
+  border-radius: 4px;
+  padding: 6px 8px;
+  font-size: 12px;
+  width: 100%;
+  outline: none;
+}
+select:focus { border-color: #4CAF50; }
+input[type="text"], input[type="password"] {
+  background: #2a2a2a;
+  color: #e0e0e0;
+  border: 1px solid #3a3a3a;
+  border-radius: 4px;
+  padding: 6px 8px;
+  font-size: 12px;
+  width: 100%;
+  outline: none;
+}
+input[type="text"]:focus, input[type="password"]:focus { border-color: #4CAF50; }
+.tabs { display: flex; gap: 4px; margin-bottom: 12px; }
+.tab { flex: 1; text-align: center; padding: 6px; border-radius: 6px; cursor: pointer; font-size: 11px; font-weight: 600; color: #888; background: #1a1a1a; border: 1px solid #2a2a2a; transition: all 0.15s; }
+.tab.active { color: #4CAF50; border-color: #4CAF50; background: #1a2a1a; }
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+.vocab-item { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #2a2a2a; font-size: 12px; }
+.vocab-item:last-child { border-bottom: none; }
+.vocab-word { color: #fff; font-weight: 600; }
+.vocab-date { color: #666; font-size: 10px; }
+.vocab-remove { color: #ef5350; cursor: pointer; font-size: 14px; padding: 0 4px; }
+.vocab-empty { color: #666; text-align: center; padding: 16px 0; font-size: 12px; }
+.anki-status { font-size: 11px; color: #888; margin-top: 6px; min-height: 16px; }
+.anki-status.success { color: #4CAF50; }
+.anki-status.error { color: #ef5350; }
 </style>
 </head>
 <body>
@@ -238,45 +274,169 @@ input[type="range"]::-webkit-slider-thumb {
   </div>
   <div class="header-text">
     <div class="title">AraSub</div>
-    <div class="tagline">English → Arabic Subtitles</div>
+    <div class="tagline">Bilingual YouTube Subtitles</div>
   </div>
 </div>
 
-<main id="main-content"></main>
+<div class="tabs">
+  <div class="tab active" data-tab="subtitles">Subtitles</div>
+  <div class="tab" data-tab="vocab">Vocabulary</div>
+  <div class="tab" data-tab="settings">Settings</div>
+</div>
 
-<div class="card" id="settings-card">
-  <h2 style="margin-bottom:0">Settings</h2>
-  <div class="settings-body" id="settings-body">
-    <div class="form-group" style="margin-top:12px">
-      <label>Subtitle Font Size</label>
+<div class="tab-content active" id="tab-subtitles">
+  <main id="main-content"></main>
+</div>
+
+<div class="tab-content" id="tab-vocab">
+  <div class="card">
+    <h2>My Vocabulary</h2>
+    <div id="vocab-list"><div class="vocab-empty">No words saved yet.<br>Click a subtitle word, then "Save to Vocab".</div></div>
+  </div>
+</div>
+
+<div class="tab-content" id="tab-settings">
+  <div class="card">
+    <h2>Language</h2>
+    <div class="form-group">
+      <label>Translate subtitles to</label>
+      <select id="lang-select">
+        <option value="ar">Arabic (العربية)</option>
+        <option value="de">German (Deutsch)</option>
+        <option value="es">Spanish (Español)</option>
+        <option value="fr">French (Français)</option>
+        <option value="hi">Hindi (हिन्दी)</option>
+        <option value="id">Indonesian (Bahasa Indonesia)</option>
+        <option value="ja">Japanese (日本語)</option>
+        <option value="ko">Korean (한국어)</option>
+        <option value="pt">Portuguese (Português)</option>
+        <option value="ru">Russian (Русский)</option>
+        <option value="tr">Turkish (Türkçe)</option>
+        <option value="vi">Vietnamese (Tiếng Việt)</option>
+        <option value="zh">Chinese (中文)</option>
+        <option value="en">English (no translation)</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="card promo-card" id="promo-card" style="display:none;border-color:#4CAF50;background:#1a2a1a">
+    <div style="display:flex;align-items:center;gap:10px">
+      <svg width="28" height="28" viewBox="0 0 100 100" fill="none">
+        <rect width="100" height="100" rx="20" fill="#4CAF50"/>
+        <text x="50" y="66" font-size="44" font-weight="bold" fill="#fff" font-family="sans-serif" text-anchor="middle">S</text>
+      </svg>
+      <div>
+        <div style="color:#fff;font-weight:700;font-size:13px">You've watched <span id="promo-count">0</span> videos!</div>
+        <div style="color:#aaa;font-size:11px;margin-top:2px">Support the creator of AraSub</div>
+      </div>
+    </div>
+    <a href="https://www.youtube.com/@sarok_ibnx?sub_confirmation=1" target="_blank" class="btn btn-primary" style="display:block;text-align:center;margin-top:8px;background:#4CAF50;color:#fff;text-decoration:none">Subscribe to @sarok_ibnx 🎬</a>
+    <div style="color:#666;font-size:10px;margin-top:6px;text-align:center">Promo shows every 50 videos</div>
+  </div>
+
+  <div class="card">
+    <h2>Subtitle Style</h2>
+    <div class="form-group">
+      <label>Font Family</label>
+      <select id="font-family">
+        <option value="">YouTube Default</option>
+        <option value="Arial">Arial</option>
+        <option value="'Times New Roman', serif">Times New Roman</option>
+        <option value="'Courier New', monospace">Courier New</option>
+        <option value="Georgia, serif">Georgia</option>
+        <option value="Verdana">Verdana</option>
+        <option value="Tajawal, sans-serif">Tajawal (Arabic)</option>
+        <option value="'Noto Sans Arabic', sans-serif">Noto Sans Arabic</option>
+        <option value="'Segoe UI', sans-serif">Segoe UI</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Font Size</label>
       <div class="slider-row">
-        <input type="range" id="fontSize" min="14" max="44" value="18" step="1">
+        <input type="range" id="fontSize" min="12" max="32" value="18">
         <span class="size-value" id="sizeDisplay">18</span>
       </div>
-      <div class="preview-box" id="preview">
-        <div class="en" id="previewEn" style="font-size:18px">Hello, how are you today?</div>
-        <div class="ar" id="previewAr" style="font-size:21px">مرحبًا، كيف حالك اليوم؟</div>
+    </div>
+    <div class="form-group">
+      <label>Text Color</label>
+      <div style="display:flex;gap:8px">
+        <input type="color" id="text-color" value="#ffffff" style="flex:1;height:32px;border:none;border-radius:4px;background:transparent;cursor:pointer">
+        <input type="color" id="bg-color" value="#080808" style="flex:1;height:32px;border:none;border-radius:4px;background:transparent;cursor:pointer">
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:10px;color:#666;margin-top:2px">
+        <span>Text color</span>
+        <span>Background color</span>
       </div>
     </div>
     <div class="form-group">
-      <div class="toggle-row">
-        <label style="margin-bottom:0">Sentence Highlight</label>
-        <div class="toggle on" id="sentenceToggle"></div>
+      <label>Background Opacity</label>
+      <div class="slider-row">
+        <input type="range" id="bg-opacity" min="0" max="100" value="76">
+        <span class="size-value" id="opacityDisplay">76%</span>
       </div>
     </div>
     <div class="form-group">
-      <div class="toggle-row">
-        <label style="margin-bottom:0">Mixed Subtitle</label>
-        <div class="toggle" id="mixedToggle"></div>
+      <label>Position (bottom offset)</label>
+      <div class="slider-row">
+        <input type="range" id="sub-position" min="0" max="100" value="24">
+        <span class="size-value" id="positionDisplay">24px</span>
       </div>
     </div>
   </div>
-</div>
 
-<div class="card">
-  <div class="about-row">
-    <span class="name">AraSub — English to Arabic Subtitles</span>
-    <span class="size-value" id="version" style="font-size:11px">v1.0.0</span>
+  <div class="card">
+    <h2>Subtitle Delay</h2>
+    <div class="form-group">
+      <label>Delay (ms, negative = earlier)</label>
+      <div class="slider-row">
+        <input type="range" id="sub-delay" min="-3000" max="3000" value="0" step="100">
+        <span class="size-value" id="delayDisplay">0ms</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Read Aloud (TTS)</h2>
+    <p style="font-size:11px;color:#888;margin-bottom:8px">Automatically read subtitles aloud using your browser's TTS.</p>
+    <div class="toggle-row">
+      <span style="font-size:12px;color:#aaa">Auto-read subtitles</span>
+      <div class="toggle" id="tts-toggle"></div>
+    </div>
+    <div class="form-group" style="margin-top:10px">
+      <label>Voice</label>
+      <select id="tts-voice" style="width:100%"></select>
+    </div>
+    <div class="form-group">
+      <label>Rate</label>
+      <div class="slider-row">
+        <input type="range" id="tts-rate" min="5" max="20" value="10">
+        <span class="size-value" id="rateDisplay">1.0</span>
+      </div>
+    </div>
+    <button class="btn btn-secondary" id="test-tts" style="width:100%">Test Voice</button>
+  </div>
+
+  <div class="card">
+    <h2>Groq AI (Free)</h2>
+    <div class="form-group">
+      <label>Groq API Key (for "Explain" feature)</label>
+      <input type="password" id="groq-key" placeholder="gsk_...">
+      <button class="btn btn-secondary" id="save-groq-key" style="margin-top:6px;width:100%">Save Key</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Anki Export</h2>
+    <p style="font-size:11px;color:#888;margin-bottom:8px">Export saved vocabulary to Anki via Anki-Connect (localhost:8765).</p>
+    <button class="btn btn-secondary" id="anki-export" style="width:100%">Export to Anki</button>
+    <div class="anki-status" id="anki-status"></div>
+  </div>
+
+  <div class="card">
+    <div class="about-row">
+      <span class="name">AraSub — Bilingual Subtitles</span>
+      <span class="size-value" id="version" style="font-size:11px">v1.0.0</span>
+    </div>
   </div>
 </div>
 

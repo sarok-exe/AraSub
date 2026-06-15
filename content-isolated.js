@@ -15,6 +15,7 @@
     Ze = `${ee}SUBTITLE_XML__`,
     et = `${ee}SUBTITLE_JSON3__`,
     tt = `${ee}REQUEST_INITIAL_PLAYER__`,
+    sl = `${ee}SET_LANG__`,
     Se = 1500,
     nt = { targetLanguage: "ar" },
     xe = {
@@ -346,7 +347,7 @@
     const r = $(t);
     if ("error" in e) {
       const a = `https://www.google.com/search?q=define+${encodeURIComponent(t)}`;
-      return `<div class="word-popup-header"><span class="word-popup-word">${r}</span></div><div class="word-popup-error">Definition not found. <a href="${$(a)}" target="_blank" rel="noopener noreferrer" class="word-popup-google-link">Search on Google</a></div>`;
+      return `<div class="word-popup-header"><span class="word-popup-word">${r}</span></div><div class="word-popup-error">Definition not found. <a href="${$(a)}" target="_blank" rel="noopener noreferrer" class="word-popup-google-link">Search on Google</a></div><div class="word-popup-actions"><button class="word-popup-explain-btn" data-word="${pt(t)}">Explain</button><button class="word-popup-save-btn" data-word="${pt(t)}">Save to Vocab</button></div>`;
     }
     const o = [];
     (o.push('<div class="word-popup-header">'), o.push(`<span class="word-popup-word">${$(e.word)}</span>`),
@@ -356,7 +357,7 @@
       e.meanings.length > 0) && (o.push('<div class="word-popup-meanings">'),
       e.meanings.forEach((a) => { o.push(`<span class="word-popup-pos">${$(a.partOfSpeech)}</span>`); const i = a.definitions[0]; i && (o.push(`<div class="word-popup-definition">${$(i.definition)}</div>`), i.example && o.push(`<div class="word-popup-example">"${$(i.example)}"</div>`)); }),
       o.push("</div>"));
-    return (n && o.push(`<div class="word-popup-context-translation">${$(n)}</div>`), o.join("\n"));
+    return (n && o.push(`<div class="word-popup-context-translation">${$(n)}</div>`), o.push('<div class="word-popup-actions"><button class="word-popup-explain-btn" data-word="' + pt(t) + '">Explain</button><button class="word-popup-save-btn" data-word="' + pt(t) + '">Save to Vocab</button></div>'), o.join("\n"));
   }
 
   const dn = `
@@ -370,12 +371,14 @@
     max-width: 88%;
     z-index: 61;
     pointer-events: auto;
-    font-family: 'YouTube Noto', Roboto, Arial, sans-serif;
+    font-family: var(--sub-font-family, 'YouTube Noto', Roboto, Arial, sans-serif);
     --sub-size: 18px;
+    --sub-text-color: #ffffff;
+    --sub-bg-color: rgba(8, 8, 8, var(--sub-bg-opacity, 0.76));
   }
 
   #langtube-subtitle-container {
-    background: rgba(8, 8, 8, 0.76);
+    background: var(--sub-bg-color, rgba(8, 8, 8, 0.76));
     border-radius: 8px;
     padding: 8px 18px 10px;
     text-align: center;
@@ -389,7 +392,7 @@
   #langtube-subtitle-container.fade-out { opacity: 0; }
 
   .subtitle-original {
-    color: #ffffff;
+    color: var(--sub-text-color, #ffffff);
     font-size: var(--sub-size);
     line-height: 1.22;
     margin-bottom: 3px;
@@ -494,13 +497,18 @@
   .word-popup-context-translation { color: #B0C4DE; font-size: 12px; line-height: 1.3; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.1); }
   .word-popup-error { color: #aaaaaa; font-size: 14px; line-height: 1.4; }
   .word-popup-google-link { color: #4CAF50; text-decoration: underline; display: block; margin-top: 4px; }
+  .word-popup-actions { display: flex; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.1); }
+  .word-popup-explain-btn, .word-popup-save-btn { background: #2a2a4a; border: none; border-radius: 4px; padding: 4px 10px; font-size: 11px; color: #B0C4DE; cursor: pointer; transition: background 0.15s; }
+  .word-popup-explain-btn:hover, .word-popup-save-btn:hover { background: #3a3a6a; color: #fff; }
+  .word-popup-explain-btn.loading { opacity: 0.6; pointer-events: none; }
+  .word-popup-explanation { color: #B0C4DE; font-size: 12px; line-height: 1.4; margin-top: 8px; padding: 8px; background: rgba(0,0,0,0.3); border-radius: 4px; }
 
   .subtitle-mixed { color: #ffffff; font-size: var(--sub-size); line-height: 1.22; font-weight: 600; text-shadow: 0 1px 2px rgba(0,0,0,0.85); text-align: center; }
   .mixed-arabic { color: #4CAF50; direction: rtl; unicode-bidi: embed; font-weight: 700; }
   :host(.fullscreen) .subtitle-mixed { font-size: calc(var(--sub-size) * 1.25); }
 `;
 
-  let F = null, M = 0, _ = [], B = !1, w = null, v = null, D = null, k = null, X = "", E = null, z = null, G = null, q = null, I = nt.targetLanguage, y = Et(), H = null, Ge = "not_video_page";
+  let F = null, M = 0, _ = [], B = !1, w = null, v = null, D = null, k = null, X = "", E = null, z = null, G = null, q = null, I = nt.targetLanguage, y = Et(), H = null, Ge = "not_video_page", ttsEnabled = !1, ttsVoice = null, ttsRate = 1;
 
   function x(e, t) {
     Ge = e;
@@ -546,6 +554,17 @@
         i && (a += Cn(y.speed));
         (n.innerHTML = a), n.classList.remove("fade-out");
       }, 40), (k = e), (X = t ?? He(e)));
+    if (ttsEnabled && e.text) {
+      const txt = (e.translatedText && !/[\u0600-\u06FF]/.test(e.translatedText) ? e.text + ". " + e.translatedText : e.text).replace(/<[^>]*>/g, "").trim();
+      if (txt) {
+        speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(txt);
+        u.rate = ttsRate;
+        u.lang = "en-US";
+        if (ttsVoice) { const vv = speechSynthesis.getVoices().find(v => v.name === ttsVoice); if (vv) u.voice = vv; }
+        speechSynthesis.speak(u);
+      }
+    }
   }
 
   function qe() {
@@ -613,7 +632,8 @@
     for (const c of o) {
       if (n !== M) { console.log("[AraSub] Translation cancelled: video changed"); return; }
       try {
-        const p = await chrome.runtime.sendMessage({ type: "TRANSLATE", payload: { texts: c, targetLang: t } });
+        const s = c.map(l => l.replace(/\n/g, ' '));
+        const p = await chrome.runtime.sendMessage({ type: "TRANSLATE", payload: { texts: s, targetLang: t } });
         if (p.success && p.data) {
           const h = p.data.translated.split("\n");
           h.length === c.length ? h.forEach((d, idx) => Ke(e, c[idx], d.trim())) : (console.warn(`[AraSub] Batch line mismatch: expected ${c.length}, got ${h.length}`), (await bn(e, c, t, n)) === 0 && i++);
@@ -675,7 +695,13 @@
       if ((console.log(`[AraSub] Parsed ${_.length} subtitle cues from pre-fetched XML`), n !== M)) return;
       if (!w && !re()) { console.warn("[AraSub] Failed to mount Shadow DOM — #movie_player not found"); return; }
       pe();
-      try { const r = await chrome.storage.sync.get("targetLanguage"); r.targetLanguage && (I = r.targetLanguage); } catch {}
+      try {
+        const r = await chrome.storage.sync.get("targetLanguage");
+        if (r.targetLanguage && r.targetLanguage !== I) {
+          I = r.targetLanguage;
+          window.postMessage({ type: sl, lang: I }, "*");
+        }
+      } catch {}
       await fe(_, I, n);
     } catch (r) { (console.warn("[AraSub] handleSubtitleXML failed:", r), x("no_subtitle")); }
   }
@@ -688,7 +714,13 @@
       if ((console.log(`[AraSub] Parsed ${_.length} display-timed cues from pre-fetched json3`), n !== M)) return;
       if (!w && !re()) { console.warn("[AraSub] Failed to mount Shadow DOM — #movie_player not found"); return; }
       pe();
-      try { const r = await chrome.storage.sync.get("targetLanguage"); r.targetLanguage && (I = r.targetLanguage); } catch {}
+      try {
+        const r = await chrome.storage.sync.get("targetLanguage");
+        if (r.targetLanguage && r.targetLanguage !== I) {
+          I = r.targetLanguage;
+          window.postMessage({ type: sl, lang: I }, "*");
+        }
+      } catch {}
       if (t.translatedJson3 && xn(I)) {
         const r = Tn(_, t.translatedJson3);
         console.log(`[AraSub] tlang: matched ${r}/${_.length} cues (${t.translatedTrack?.languageCode ?? "ar"})`);
@@ -697,7 +729,7 @@
     } catch (r) { (console.warn("[AraSub] handleSubtitleJson3 failed:", r), x("no_subtitle")); }
   }
 
-  function xn(e) { return /^zh(?:-|$)/i.test(e) || e === "ar"; }
+  function xn(e) { return true; }
   function Tn(e, t) { return st(e, t); }
 
   async function kn(e) {
@@ -714,7 +746,13 @@
       if (((_ = ke(o)), _.length === 0)) { x("no_subtitle"); return; }
       if ((console.log(`[AraSub] Parsed ${_.length} subtitle cues`), !w && !re())) { console.warn("[AraSub] Failed to mount Shadow DOM — #movie_player not found"); return; }
       pe();
-      try { const a = await chrome.storage.sync.get("targetLanguage"); a.targetLanguage && (I = a.targetLanguage); } catch {}
+      try {
+        const a = await chrome.storage.sync.get("targetLanguage");
+        if (a.targetLanguage && a.targetLanguage !== I) {
+          I = a.targetLanguage;
+          window.postMessage({ type: sl, lang: I }, "*");
+        }
+      } catch {}
       await fe(_, I, n);
     } catch (r) { (console.warn("[AraSub] Caption track processing failed:", r), x("no_subtitle")); }
   }
@@ -722,7 +760,14 @@
   function En() {
     const e = P(location.href);
     if (!ie(location.href)) { (F = null, Ye(), x("not_video_page")); return; }
-    e !== F && (console.log(`[AraSub] Video change detected: ${e}`), (F = e), Ye(), (B = !1), me());
+    if (e !== F) {
+      console.log(`[AraSub] Video change detected: ${e}`);
+      F = e;
+      Ye();
+      B = !1;
+      me();
+      chrome.runtime.sendMessage({ type: "VIDEO_LOADED" }).catch(() => {});
+    }
   }
 
   function Ye() { (M++, be(), Ve(), z && (clearTimeout(z), (z = null)), qe(), (_ = []), (k = null), (X = "")); }
@@ -788,7 +833,41 @@
     });
   }
 
-  function Z() { (H && (H.remove(), console.log("[AraSub] Word popup dismissed")), (H = null)); }
+  function Z() {
+    H && (H.remove(), console.log("[AraSub] Word popup dismissed"));
+    H = null;
+  }
+
+  async function Oe(word) {
+    const btn = H && H.querySelector(".word-popup-explain-btn");
+    if (!btn) return;
+    btn.classList.add("loading");
+    btn.textContent = "Explaining...";
+    try {
+      const resp = await chrome.runtime.sendMessage({ type: "EXPLAIN_WORD", payload: { word } });
+      let explanation = resp.success ? resp.data.explanation : "Could not generate explanation.";
+      const existing = H && H.querySelector(".word-popup-explanation");
+      if (existing) existing.remove();
+      const div = document.createElement("div");
+      div.className = "word-popup-explanation";
+      div.textContent = explanation;
+      H && H.appendChild(div);
+    } catch {
+      // ignore
+    }
+    if (btn) {
+      btn.classList.remove("loading");
+      btn.textContent = "Explain";
+    }
+  }
+
+  async function Ye(word) {
+    try {
+      await chrome.runtime.sendMessage({ type: "SAVE_WORD", payload: { word } });
+      const btn = H && H.querySelector(".word-popup-save-btn");
+      if (btn) { btn.textContent = "Saved!"; btn.style.opacity = "0.6"; btn.disabled = true; }
+    } catch {}
+  }
 
   async function An(e) {
     if (!w) return;
@@ -814,6 +893,10 @@
     (w.appendChild(p), (H = p), console.log("[AraSub] Word popup shown for:", n));
     const h = p.querySelector(".word-popup-audio");
     h && h.addEventListener("click", (g) => { g.stopPropagation(); const b = h.dataset.audioUrl; b && new Audio(b).play().catch(() => {}); });
+    const xb = p.querySelector(".word-popup-explain-btn");
+    xb && xb.addEventListener("click", (g) => { g.stopPropagation(); Oe(n); });
+    const sb = p.querySelector(".word-popup-save-btn");
+    sb && sb.addEventListener("click", (g) => { g.stopPropagation(); Ye(n); });
   }
 
   function Mn() {
@@ -825,6 +908,20 @@
       document.addEventListener("keydown", (e) => { e.key === "Escape" && H && Z(); }));
   }
 
+  chrome.storage.local.get(["ttsEnabled","ttsVoice","ttsRate","subDelay","fontFamily","textColor","bgColor","bgOpacity","subPosition"], function(st) {
+    ttsEnabled = !!st.ttsEnabled;
+    ttsVoice = st.ttsVoice || null;
+    ttsRate = (st.ttsRate || 10) / 10;
+    if (st.subDelay) window.__araSubDelay = parseFloat(st.subDelay);
+    if (v) {
+      const root = w?.host;
+      if (st.fontFamily && root) root.style.setProperty("--sub-font-family", st.fontFamily);
+      if (st.textColor && root) root.style.setProperty("--sub-text-color", st.textColor);
+      if (st.bgColor && root) root.style.setProperty("--sub-bg-color", st.bgColor);
+      if (st.bgOpacity != null && root) root.style.setProperty("--sub-bg-opacity", (st.bgOpacity / 100).toString());
+      if (st.subPosition != null) v.style.bottom = st.subPosition + "px";
+    }
+  });
   ((function () {
     ie(location.href) ? ((F = P(location.href)), (he = F), me()) : x("not_video_page");
   })(),
@@ -843,6 +940,21 @@
       }
     }),
     chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
+      if (msg.type === "STYLE_CHANGED") {
+        chrome.storage.local.get(["subtitleFontSize","fontFamily","textColor","bgColor","bgOpacity","subPosition","subDelay","ttsEnabled","ttsVoice","ttsRate"], function(st) {
+          if (!v) return;
+          const root = w.host;
+          if (st.subtitleFontSize) root.style.setProperty("--sub-size", st.subtitleFontSize + "px");
+          if (st.textColor) root.style.setProperty("--sub-text-color", st.textColor);
+          if (st.bgColor) root.style.setProperty("--sub-bg-color", st.bgColor);
+          if (st.bgOpacity != null) root.style.setProperty("--sub-bg-opacity", (st.bgOpacity / 100).toString());
+          if (st.subPosition != null) v.style.bottom = st.subPosition + "px";
+          if (st.fontFamily) root.style.setProperty("--sub-font-family", st.fontFamily);
+          if (st.ttsEnabled) { ttsEnabled = true; ttsVoice = st.ttsVoice || null; ttsRate = (st.ttsRate || 10) / 10; }
+          else { ttsEnabled = false; speechSynthesis.cancel(); }
+        });
+        sendResponse({ success: true }); return true;
+      }
       if (msg.type === "GET_SUBTITLES") {
         const cues = _.map(function (cue) {
           return {
@@ -854,6 +966,12 @@
         });
         sendResponse({ success: !0, data: cues, videoId: F });
         return !0;
+      }
+      if (msg.type === "LANG_CHANGED") {
+        I = msg.lang;
+        window.postMessage({ type: sl, lang: I }, "*");
+        console.log("[AraSub] Language changed to:", I);
+        sendResponse({ success: !0 });
       }
     }),
     console.log("[AraSub] Content script (isolated) loaded"));

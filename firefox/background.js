@@ -194,8 +194,31 @@ function combineSignals(...r) {
   return e.signal;
 }
 
+// Channel promo: increment video counter every 50 views
+const PROMO_CHANNEL = "https://www.youtube.com/@sarok_ibnx";
+const PROMO_INTERVAL = 50;
+
+function checkPromo(sendResponse) {
+  chrome.storage.local.get({ videoCount: 0, promoShown: 0 }, (st) => {
+    const count = st.videoCount + 1;
+    const shown = st.promoShown;
+    const showPromo = count % PROMO_INTERVAL === 0 && (count / PROMO_INTERVAL) > shown;
+    chrome.storage.local.set({ videoCount: count, promoShown: showPromo ? shown + 1 : shown }, () => {
+      sendResponse({ success: true, showPromo, channelUrl: PROMO_CHANNEL, count });
+    });
+  });
+}
+
 chrome.runtime.onMessage.addListener((r, e, t) => {
   switch (r.type) {
+    case "VIDEO_LOADED": { checkPromo(t); return true; }
+    case "GET_PROMO": {
+      chrome.storage.local.get({ videoCount: 0, promoShown: 0 }, (st) => {
+        const nextPromo = (Math.floor(st.videoCount / PROMO_INTERVAL) + 1) * PROMO_INTERVAL;
+        t({ success: true, count: st.videoCount, nextPromo, channelUrl: PROMO_CHANNEL, interval: PROMO_INTERVAL });
+      });
+      return true;
+    }
     case "TRANSLATE": {
       const { texts: n, targetLang: o } = r.payload,
         i = n.join("\n");
@@ -230,6 +253,58 @@ chrome.runtime.onMessage.addListener((r, e, t) => {
           });
         });
       break;
+    }
+    case "EXPLAIN_WORD": {
+      const word = r.payload.word;
+      if (!word) { t({ success: !1, error: "empty word" }); return; }
+      chrome.storage.sync.get("groqApiKey", (st) => {
+        const apiKey = st.groqApiKey;
+        if (!apiKey) { t({ success: !1, error: "No Groq API key set" }); return; }
+        const prompt = `Explain the English word "${word}" in simple terms for a language learner. Include: meaning, usage example, and any common phrases. Keep it under 150 words.`;
+        fetch("https://api.groq.com/openai/v1/chat/completions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Authorization": "Bearer " + apiKey },
+          body: JSON.stringify({
+            model: "llama-3.3-70b-versatile",
+            messages: [{ role: "user", content: prompt }],
+            max_tokens: 200,
+          }),
+        }).then((res) => res.json()).then((data) => {
+          const explanation = data.choices?.[0]?.message?.content || "No explanation generated.";
+          t({ success: !0, data: { explanation } });
+        }).catch((err) => {
+          t({ success: !1, error: err.message });
+        });
+      });
+      return !0;
+    }
+    case "SAVE_WORD": {
+      const w = cleanWord(r.payload.word);
+      if (!w) { t({ success: !1, error: "empty word" }); return; }
+      chrome.storage.local.get({ vocab: [] }, (st) => {
+        const vocab = st.vocab;
+        if (!vocab.find((v) => v.word === w)) {
+          vocab.push({ word: w, added: Date.now() });
+          chrome.storage.local.set({ vocab }, () => t({ success: !0 }));
+        } else {
+          t({ success: !0, data: { exists: true } });
+        }
+      });
+      return !0;
+    }
+    case "GET_VOCAB": {
+      chrome.storage.local.get({ vocab: [] }, (st) => {
+        t({ success: !0, data: { vocab: st.vocab } });
+      });
+      return !0;
+    }
+    case "REMOVE_VOCAB": {
+      const rw = cleanWord(r.payload.word);
+      chrome.storage.local.get({ vocab: [] }, (st) => {
+        const filtered = st.vocab.filter((v) => v.word !== rw);
+        chrome.storage.local.set({ vocab: filtered }, () => t({ success: !0 }));
+      });
+      return !0;
     }
     default:
       t({ success: !1, error: "Unknown message type" });

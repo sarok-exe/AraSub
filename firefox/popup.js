@@ -114,7 +114,7 @@ function renderContent(status, progress) {
     case 'ready':
       return `<div class="ready-header">
         <p style="color:#4CAF50;font-weight:600">✓ Subtitles ready</p>
-        <p style="color:#888;font-size:11px;margin-top:2px;margin-bottom:12px">Arabic translations are live</p>
+        <p style="color:#888;font-size:11px;margin-top:2px;margin-bottom:12px">Translations are live</p>
       </div>
       <div class="card">
         <h2>Download Subtitles</h2>
@@ -128,9 +128,9 @@ function renderContent(status, progress) {
         <div class="form-group">
           <label>Content</label>
           <div class="radio-group">
-            <label class="radio-label"><input type="radio" name="ct" value="both" checked> English + Arabic</label>
+            <label class="radio-label"><input type="radio" name="ct" value="both" checked> English + Translation</label>
             <label class="radio-label"><input type="radio" name="ct" value="en"> English only</label>
-            <label class="radio-label"><input type="radio" name="ct" value="ar"> Arabic only</label>
+            <label class="radio-label"><input type="radio" name="ct" value="ar"> Translation only</label>
           </div>
         </div>
         <button class="btn btn-primary" id="btn-download">Download</button>
@@ -140,17 +140,19 @@ function renderContent(status, progress) {
       return `<div class="state-empty"><p class="state-text">Status: ${escapeHtml(status)}</p></div>`;
   }
 }
-const slider = document.getElementById('fontSize');
-const sizeDisplay = document.getElementById('sizeDisplay');
-const preview = document.getElementById('preview');
-const previewEn = document.getElementById('previewEn');
-const previewAr = document.getElementById('previewAr');
 const toast = document.getElementById('toast');
-const sentenceToggle = document.getElementById('sentenceToggle');
-const mixedToggle = document.getElementById('mixedToggle');
-const settingsBody = document.getElementById('settings-body');
 const main = document.getElementById('main-content');
 const _errors = [];
+function saveSetting(key, val) {
+  chrome.storage.local.set({ [key]: val }).catch(() => {});
+  showToast("✓ Saved");
+}
+function notifyStyleChange() {
+  chrome.tabs.query({ url: "*://www.youtube.com/*" }, (tabs) => {
+    for (const tab of tabs)
+      chrome.tabs.sendMessage(tab.id, { type: "STYLE_CHANGED" }).catch(() => {});
+  });
+}
 function logError(ctx, err) {
   const msg = err?.message || String(err || "unknown");
   _errors.push({ ctx, msg, time: new Date().toLocaleTimeString() });
@@ -167,13 +169,6 @@ document.getElementById('error-bar')?.addEventListener('click', function() {
   if (list) list.classList.toggle('open');
 });
 
-function applySize(px) {
-  try {
-    if (sizeDisplay) sizeDisplay.textContent = px;
-    if (previewEn) previewEn.style.fontSize = px + 'px';
-    if (previewAr) previewAr.style.fontSize = Math.round(px * 1.17) + 'px';
-  } catch (e) { logError("applySize", e); }
-}
 function showToast(msg) {
   if (!toast) return;
   try {
@@ -183,34 +178,227 @@ function showToast(msg) {
     setTimeout(() => toast.classList.remove('show'), 1200);
   } catch (e) { logError("showToast", e); }
 }
-if (slider) slider.addEventListener('input', () => {
-  const val = parseInt(slider.value);
-  applySize(val);
-  chrome.storage.local.set({ subtitleFontSize: val }).catch(() => { showToast("Failed to save"); });
-});
-if (sentenceToggle) sentenceToggle.addEventListener('click', () => {
-  const on = sentenceToggle.classList.toggle('on');
-  chrome.storage.local.set({ sentenceHighlight: on }).catch(() => { showToast("Failed to save"); });
-  showToast("✓ Saved");
-});
-if (mixedToggle) mixedToggle.addEventListener('click', () => {
-  const on = mixedToggle.classList.toggle('on');
-  chrome.storage.local.set({ mixedSubtitle: on }).catch(() => { showToast("Failed to save"); });
-  showToast("✓ Saved");
-});
+
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.toggle('active', t.id === 'tab-' + name));
+  if (name === 'vocab') loadVocab();
+}
+
+function loadVocab() {
+  chrome.runtime.sendMessage({ type: "GET_VOCAB" }, (resp) => {
+    const list = document.getElementById('vocab-list');
+    if (!list) return;
+    if (!resp.success || !resp.data.vocab.length) {
+      list.innerHTML = '<div class="vocab-empty">No words saved yet.<br>Click a subtitle word, then "Save to Vocab".</div>';
+      return;
+    }
+    list.innerHTML = resp.data.vocab.sort((a, b) => b.added - a.added).map(v => {
+      const d = new Date(v.added);
+      const dateStr = d.toLocaleDateString();
+      return `<div class="vocab-item"><span><span class="vocab-word">${escapeHtml(v.word)}</span> <span class="vocab-date">${dateStr}</span></span><span class="vocab-remove" data-word="${escapeHtml(v.word)}">✕</span></div>`;
+    }).join('');
+    list.querySelectorAll('.vocab-remove').forEach(el => {
+      el.addEventListener('click', () => {
+        const word = el.dataset.word;
+        chrome.runtime.sendMessage({ type: "REMOVE_VOCAB", payload: { word } }, () => loadVocab());
+      });
+    });
+  });
+}
+
 (function initPopup() {
   try {
     const verEl = document.getElementById('version');
     if (verEl) verEl.textContent = 'v' + (chrome.runtime.getManifest().version || '1.0.0');
   } catch (e) { logError("version", e); }
-  try {
-    chrome.storage.local.get(['subtitleFontSize', 'sentenceHighlight', 'mixedSubtitle', 'subtitleStatus'], (r) => {
+
+  // Tab switching
+  document.querySelectorAll('.tab').forEach(tab => {
+    tab.addEventListener('click', () => switchTab(tab.dataset.tab));
+  });
+
+  // Language selector
+  const langSelect = document.getElementById('lang-select');
+  if (langSelect) {
+    chrome.storage.sync.get("targetLanguage", (r) => {
+      if (r.targetLanguage) langSelect.value = r.targetLanguage;
+    });
+    langSelect.addEventListener('change', () => {
+      chrome.storage.sync.set({ targetLanguage: langSelect.value }, () => {
+        showToast("✓ Saved");
+        // Notify active YouTube tabs
+        chrome.tabs.query({ url: "*://www.youtube.com/*" }, (tabs) => {
+          for (const tab of tabs) {
+            chrome.tabs.sendMessage(tab.id, { type: "LANG_CHANGED", lang: langSelect.value }).catch(() => {});
+          }
+        });
+      });
+    });
+  }
+
+  // Groq API key
+  const groqKey = document.getElementById('groq-key');
+  const saveGroqBtn = document.getElementById('save-groq-key');
+  if (groqKey && saveGroqBtn) {
+    chrome.storage.sync.get("groqApiKey", (r) => {
+      if (r.groqApiKey) groqKey.value = r.groqApiKey;
+    });
+    saveGroqBtn.addEventListener('click', () => {
+      chrome.storage.sync.set({ groqApiKey: groqKey.value }, () => showToast("✓ Saved"));
+    });
+  }
+
+  // Anki export
+  const ankiBtn = document.getElementById('anki-export');
+  const ankiStatus = document.getElementById('anki-status');
+  if (ankiBtn && ankiStatus) {
+    ankiBtn.addEventListener('click', async () => {
+      ankiStatus.className = "anki-status";
+      ankiStatus.textContent = "Fetching vocabulary...";
       try {
-        const fs = r.subtitleFontSize || 18;
-        if (slider) slider.value = fs;
-        applySize(fs);
-        if (r.sentenceHighlight === false && sentenceToggle) sentenceToggle.classList.remove('on');
-        if (r.mixedSubtitle === true && mixedToggle) mixedToggle.classList.add('on');
+        const resp = await chrome.runtime.sendMessage({ type: "GET_VOCAB" });
+        if (!resp.success || !resp.data.vocab.length) {
+          ankiStatus.textContent = "No vocabulary to export. Save words first.";
+          ankiStatus.classList.add("error");
+          return;
+        }
+        ankiStatus.textContent = "Creating Anki cards...";
+        let created = 0, failed = 0;
+        for (const v of resp.data.vocab) {
+          try {
+            const fe = await fetch("http://127.0.0.1:8765", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                action: "addNote",
+                version: 6,
+                params: {
+                  note: {
+                    deckName: "AraSub",
+                    modelName: "Basic",
+                    fields: { Front: v.word, Back: v.word + "\n\n(added: " + new Date(v.added).toLocaleDateString() + ")" },
+                    tags: ["AraSub"],
+                  },
+                },
+              }),
+            });
+            const result = await fe.json();
+            result.error ? failed++ : created++;
+          } catch {
+            failed++;
+          }
+        }
+        if (created > 0) {
+          ankiStatus.textContent = "✓ Created " + created + " cards in Anki (AnkiDecK: AraSub)";
+          ankiStatus.classList.add("success");
+          if (failed > 0) ankiStatus.textContent += " (" + failed + " failed)";
+        } else {
+          ankiStatus.textContent = "Failed. Is Anki running with Anki-Connect plugin?";
+          ankiStatus.classList.add("error");
+        }
+      } catch (e) {
+        ankiStatus.textContent = "Error: " + (e.message || "Could not connect to Anki");
+        ankiStatus.classList.add("error");
+      }
+    });
+  }
+
+  // Promo counter
+  chrome.runtime.sendMessage({ type: "GET_PROMO" }, (resp) => {
+    if (resp && resp.success) {
+      const card = document.getElementById('promo-card');
+      const count = document.getElementById('promo-count');
+      if (card && count) {
+        count.textContent = resp.count;
+        const shouldShow = resp.count > 0 && resp.count % resp.interval === 0;
+        card.style.display = shouldShow ? 'block' : 'none';
+        if (shouldShow) {
+          document.querySelector('[data-tab="subtitles"]')?.click();
+        }
+      }
+    }
+  });
+
+  // Subtitle controls
+  function setupSlider(id, displayId, settingKey, formatFn) {
+    const slider = document.getElementById(id);
+    const display = document.getElementById(displayId);
+    if (!slider || !display) return;
+    chrome.storage.local.get(settingKey, (r) => {
+      const val = r[settingKey] ?? slider.defaultValue ?? slider.value;
+      slider.value = val;
+      display.textContent = formatFn ? formatFn(val) : val;
+    });
+    slider.addEventListener('input', () => {
+      const val = slider.value;
+      display.textContent = formatFn ? formatFn(val) : val;
+      saveSetting(settingKey, parseFloat(val));
+      notifyStyleChange();
+    });
+  }
+  setupSlider('fontSize', 'sizeDisplay', 'subtitleFontSize', (v) => v + 'px');
+  setupSlider('bg-opacity', 'opacityDisplay', 'bgOpacity', (v) => v + '%');
+  setupSlider('sub-position', 'positionDisplay', 'subPosition', (v) => v + 'px');
+  setupSlider('sub-delay', 'delayDisplay', 'subDelay', (v) => v + 'ms');
+  setupSlider('tts-rate', 'rateDisplay', 'ttsRate', (v) => (v / 10).toFixed(1));
+
+  const fontFamily = document.getElementById('font-family');
+  if (fontFamily) {
+    chrome.storage.local.get('fontFamily', (r) => { if (r.fontFamily) fontFamily.value = r.fontFamily; });
+    fontFamily.addEventListener('change', () => { saveSetting('fontFamily', fontFamily.value); notifyStyleChange(); });
+  }
+
+  const textColor = document.getElementById('text-color');
+  const bgColor = document.getElementById('bg-color');
+  if (textColor) {
+    chrome.storage.local.get('textColor', (r) => { if (r.textColor) textColor.value = r.textColor; });
+    textColor.addEventListener('input', () => { saveSetting('textColor', textColor.value); notifyStyleChange(); });
+  }
+  if (bgColor) {
+    chrome.storage.local.get('bgColor', (r) => { if (r.bgColor) bgColor.value = r.bgColor; });
+    bgColor.addEventListener('input', () => { saveSetting('bgColor', bgColor.value); notifyStyleChange(); });
+  }
+
+  // TTS
+  const ttsToggle = document.getElementById('tts-toggle');
+  const ttsVoice = document.getElementById('tts-voice');
+  if (ttsToggle) {
+    chrome.storage.local.get('ttsEnabled', (r) => {
+      if (r.ttsEnabled) ttsToggle.classList.add('on');
+    });
+    ttsToggle.addEventListener('click', () => {
+      const on = ttsToggle.classList.toggle('on');
+      saveSetting('ttsEnabled', on);
+      notifyStyleChange();
+    });
+  }
+  if (ttsVoice) {
+    function populateVoices() {
+      const voices = speechSynthesis.getVoices().filter(v => v.lang.startsWith('en'));
+      ttsVoice.innerHTML = voices.map(v => `<option value="${v.name}">${v.name} (${v.lang})</option>`).join('');
+    }
+    speechSynthesis.addEventListener('voiceschanged', populateVoices);
+    populateVoices();
+    chrome.storage.local.get('ttsVoice', (r) => { if (r.ttsVoice) ttsVoice.value = r.ttsVoice; });
+    ttsVoice.addEventListener('change', () => saveSetting('ttsVoice', ttsVoice.value));
+  }
+  document.getElementById('test-tts')?.addEventListener('click', () => {
+    const u = new SpeechSynthesisUtterance("Hello, this is a test of the subtitle reader.");
+    const rate = parseFloat(document.getElementById('tts-rate')?.value || '10') / 10;
+    u.rate = rate;
+    const voiceName = document.getElementById('tts-voice')?.value;
+    if (voiceName) {
+      const v = speechSynthesis.getVoices().find(vv => vv.name === voiceName);
+      if (v) u.voice = v;
+    }
+    speechSynthesis.speak(u);
+  });
+
+  // Status display
+  try {
+    chrome.storage.local.get('subtitleStatus', (r) => {
+      try {
         const s = typeof r.subtitleStatus === 'object' ? r.subtitleStatus?.status : (r.subtitleStatus || 'not_video_page');
         const p = typeof r.subtitleStatus === 'object' ? r.subtitleStatus?.progress : undefined;
         if (main) main.innerHTML = renderContent(s, p);
