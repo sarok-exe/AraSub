@@ -321,7 +321,7 @@ function loadVocab() {
   });
 
   // Subtitle controls
-  function setupSlider(id, displayId, settingKey, formatFn) {
+  function setupSlider(id, displayId, settingKey, formatFn, clearThemeOnChange) {
     const slider = document.getElementById(id);
     const display = document.getElementById(displayId);
     if (!slider || !display) return;
@@ -334,30 +334,81 @@ function loadVocab() {
       const val = slider.value;
       display.textContent = formatFn ? formatFn(val) : val;
       saveSetting(settingKey, parseFloat(val));
+      if (clearThemeOnChange !== false) clearTheme();
       notifyStyleChange();
     });
   }
   setupSlider('fontSize', 'sizeDisplay', 'subtitleFontSize', (v) => v + 'px');
   setupSlider('bg-opacity', 'opacityDisplay', 'bgOpacity', (v) => v + '%');
   setupSlider('sub-position', 'positionDisplay', 'subPosition', (v) => v + 'px');
-  setupSlider('sub-delay', 'delayDisplay', 'subDelay', (v) => v + 'ms');
+  setupSlider('sub-delay', 'delayDisplay', 'subDelay', (v) => v + 'ms', false);
   setupSlider('tts-rate', 'rateDisplay', 'ttsRate', (v) => (v / 10).toFixed(1));
+
+  const THEMES = {
+    default: { name: "Default Dark", bgColor: "#080808", bgOpacity: 76, textColor: "#ffffff", border: "none", borderRadius: "8px", boxShadow: "0 2px 8px rgba(0,0,0,0.35)" },
+    glass: { name: "Minimal Glass", bgColor: "#000000", bgOpacity: 35, textColor: "#ffffff", border: "1px solid rgba(255,255,255,0.12)", borderRadius: "10px", boxShadow: "0 4px 16px rgba(0,0,0,0.25)" },
+    neon: { name: "Neon Glow", bgColor: "#080808", bgOpacity: 80, textColor: "#ffffff", border: "2px solid #4FC3F7", borderRadius: "8px", boxShadow: "0 0 12px rgba(79,195,247,0.3)" },
+    green: { name: "Subtle Green", bgColor: "#0a0f0a", bgOpacity: 78, textColor: "#ffffff", border: "2px solid #4CAF50", borderRadius: "6px", boxShadow: "0 2px 8px rgba(76,175,80,0.15)" },
+    amber: { name: "Warm Amber", bgColor: "#1a0f00", bgOpacity: 78, textColor: "#ffffff", border: "2px solid #FFB300", borderRadius: "8px", boxShadow: "0 2px 8px rgba(255,179,0,0.15)" },
+    clean: { name: "Clean White", bgColor: "#ffffff", bgOpacity: 90, textColor: "#1a1a1a", border: "1px solid #cccccc", borderRadius: "8px", boxShadow: "0 2px 8px rgba(0,0,0,0.1)" },
+    cinema: { name: "Cinema Black", bgColor: "#000000", bgOpacity: 90, textColor: "#ffffff", border: "1px solid #2a2a2a", borderRadius: "4px", boxShadow: "none" },
+    blue: { name: "Soft Blue", bgColor: "#001428", bgOpacity: 75, textColor: "#ffffff", border: "2px solid #42A5F5", borderRadius: "8px", boxShadow: "0 2px 8px rgba(66,165,245,0.15)" },
+    red: { name: "Retro Red", bgColor: "#1a0000", bgOpacity: 78, textColor: "#ffffff", border: "2px solid #EF5350", borderRadius: "8px", boxShadow: "0 2px 8px rgba(239,83,80,0.15)" },
+    nobg: { name: "No Background", bgColor: "#000000", bgOpacity: 0, textColor: "#ffffff", border: "none", borderRadius: "0px", boxShadow: "none" },
+    sleek: { name: "Sleek Minimal", bgColor: "#080808", bgOpacity: 60, textColor: "#ffffff", border: "1px solid rgba(255,255,255,0.08)", borderRadius: "12px", boxShadow: "0 4px 12px rgba(0,0,0,0.3)" },
+    ocean: { name: "Ocean Depths", bgColor: "#001a1a", bgOpacity: 78, textColor: "#ffffff", border: "2px solid #26A69A", borderRadius: "8px", boxShadow: "0 2px 8px rgba(26,166,154,0.15)" },
+  };
+  function applyTheme(themeId) {
+    const t = THEMES[themeId];
+    if (!t) return;
+    const textColor = document.getElementById('text-color');
+    const bgColor = document.getElementById('bg-color');
+    const bgOpacitySlider = document.getElementById('bg-opacity');
+    const opacityDisplay = document.getElementById('opacityDisplay');
+    if (textColor) { textColor.value = t.textColor; saveSetting('textColor', t.textColor); }
+    if (bgColor) { bgColor.value = t.bgColor; saveSetting('bgColor', t.bgColor); }
+    if (bgOpacitySlider) { bgOpacitySlider.value = t.bgOpacity; if (opacityDisplay) opacityDisplay.textContent = t.bgOpacity + '%'; saveSetting('bgOpacity', t.bgOpacity); }
+    saveSetting('subBorder', t.border);
+    saveSetting('subBorderRadius', t.borderRadius);
+    saveSetting('subBoxShadow', t.boxShadow);
+    saveSetting('subTheme', themeId);
+    notifyStyleChange();
+  }
+  function clearTheme() {
+    saveSetting('subTheme', 'custom');
+    const themeSelect = document.getElementById('sub-theme');
+    if (themeSelect) themeSelect.value = 'custom';
+  }
 
   const fontFamily = document.getElementById('font-family');
   if (fontFamily) {
     chrome.storage.local.get('fontFamily', (r) => { if (r.fontFamily) fontFamily.value = r.fontFamily; });
-    fontFamily.addEventListener('change', () => { saveSetting('fontFamily', fontFamily.value); notifyStyleChange(); });
+    fontFamily.addEventListener('change', () => { saveSetting('fontFamily', fontFamily.value); notifyStyleChange(); clearTheme(); });
   }
 
   const textColor = document.getElementById('text-color');
   const bgColor = document.getElementById('bg-color');
   if (textColor) {
     chrome.storage.local.get('textColor', (r) => { if (r.textColor) textColor.value = r.textColor; });
-    textColor.addEventListener('input', () => { saveSetting('textColor', textColor.value); notifyStyleChange(); });
+    textColor.addEventListener('input', () => { saveSetting('textColor', textColor.value); notifyStyleChange(); clearTheme(); });
   }
   if (bgColor) {
     chrome.storage.local.get('bgColor', (r) => { if (r.bgColor) bgColor.value = r.bgColor; });
-    bgColor.addEventListener('input', () => { saveSetting('bgColor', bgColor.value); notifyStyleChange(); });
+    bgColor.addEventListener('input', () => { saveSetting('bgColor', bgColor.value); notifyStyleChange(); clearTheme(); });
+  }
+
+  const themeSelect = document.getElementById('sub-theme');
+  if (themeSelect) {
+    chrome.storage.local.get('subTheme', (r) => {
+      if (r.subTheme && r.subTheme !== 'custom' && THEMES[r.subTheme]) {
+        themeSelect.value = r.subTheme;
+        applyTheme(r.subTheme);
+      }
+    });
+    themeSelect.addEventListener('change', () => {
+      if (themeSelect.value === 'custom') clearTheme();
+      else applyTheme(themeSelect.value);
+    });
   }
 
   // Subtitle Animation

@@ -381,13 +381,14 @@
 
   #langtube-subtitle-container {
     background: var(--sub-bg-color, rgba(8, 8, 8, 0.76));
-    border-radius: 8px;
+    border: var(--sub-border, none);
+    border-radius: var(--sub-border-radius, 8px);
     padding: 8px 18px 10px;
     text-align: center;
     border-left: var(--sentence-highlight-border, 3px solid #4CAF50);
     padding-left: 16px;
-    transition: border-left 0.15s ease;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    transition: border-left 0.15s ease, border 0.15s ease, box-shadow 0.15s ease;
+    box-shadow: var(--sub-box-shadow, 0 2px 8px rgba(0, 0, 0, 0.35));
   }
 
   @keyframes anm-fade-in { from { opacity: 0; } to { opacity: 1; } }
@@ -543,10 +544,13 @@
     (t.textContent = dn, w.appendChild(t));
     const n = document.createElement("div");
     return ((n.id = "langtube-subtitle-container"), w.appendChild(n), fn(), Mn(), Rn(),
-      chrome.storage.local.get(["subtitleFontSize", "sentenceHighlight", "mixedSubtitle"], function (r) {
+      chrome.storage.local.get(["subtitleFontSize", "sentenceHighlight", "mixedSubtitle", "subBorder", "subBorderRadius", "subBoxShadow"], function (r) {
         if (r.subtitleFontSize && v) v.style.setProperty("--sub-size", r.subtitleFontSize + "px");
         if (r.sentenceHighlight === false && v) v.style.setProperty("--sentence-highlight-border", "none");
         else if (v) v.style.removeProperty("--sentence-highlight-border");
+        if (r.subBorder && v) v.style.setProperty("--sub-border", r.subBorder);
+        if (r.subBorderRadius && v) v.style.setProperty("--sub-border-radius", r.subBorderRadius);
+        if (r.subBoxShadow && v) v.style.setProperty("--sub-box-shadow", r.subBoxShadow);
         mixedEnabled = r.mixedSubtitle === !0;
       }), !0);
   }
@@ -959,7 +963,7 @@
       document.addEventListener("keydown", (e) => { e.key === "Escape" && H && Z(); }));
   }
 
-  chrome.storage.local.get(["ttsEnabled","ttsVoice","ttsRate","subDelay","fontFamily","textColor","bgColor","bgOpacity","subPosition","subAnimation","subAnimationSpeed"], function(st) {
+  chrome.storage.local.get(["ttsEnabled","ttsVoice","ttsRate","subDelay","fontFamily","textColor","bgColor","bgOpacity","subPosition","subAnimation","subAnimationSpeed","subBorder","subBorderRadius","subBoxShadow"], function(st) {
     ttsEnabled = !!st.ttsEnabled;
     ttsVoice = st.ttsVoice || null;
     ttsRate = (st.ttsRate || 10) / 10;
@@ -973,6 +977,9 @@
       if (st.bgColor && root) root.style.setProperty("--sub-bg-color", st.bgColor);
       if (st.bgOpacity != null && root) root.style.setProperty("--sub-bg-opacity", (st.bgOpacity / 100).toString());
       if (st.subPosition != null) v.style.bottom = st.subPosition + "px";
+      if (st.subBorder && root) root.style.setProperty("--sub-border", st.subBorder);
+      if (st.subBorderRadius && root) root.style.setProperty("--sub-border-radius", st.subBorderRadius);
+      if (st.subBoxShadow && root) root.style.setProperty("--sub-box-shadow", st.subBoxShadow);
     }
   });
   ((function () {
@@ -994,7 +1001,7 @@
     }),
     chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
       if (msg.type === "STYLE_CHANGED") {
-        chrome.storage.local.get(["subtitleFontSize","fontFamily","textColor","bgColor","bgOpacity","subPosition","subDelay","ttsEnabled","ttsVoice","ttsRate","subAnimation","subAnimationSpeed"], function(st) {
+        chrome.storage.local.get(["subtitleFontSize","fontFamily","textColor","bgColor","bgOpacity","subPosition","subDelay","ttsEnabled","ttsVoice","ttsRate","subAnimation","subAnimationSpeed","subBorder","subBorderRadius","subBoxShadow"], function(st) {
           if (!v) return;
           const root = w.host;
           if (st.subtitleFontSize) root.style.setProperty("--sub-size", st.subtitleFontSize + "px");
@@ -1003,6 +1010,9 @@
           if (st.bgOpacity != null) root.style.setProperty("--sub-bg-opacity", (st.bgOpacity / 100).toString());
           if (st.subPosition != null) v.style.bottom = st.subPosition + "px";
           if (st.fontFamily) root.style.setProperty("--sub-font-family", st.fontFamily);
+          if (st.subBorder) root.style.setProperty("--sub-border", st.subBorder);
+          if (st.subBorderRadius) root.style.setProperty("--sub-border-radius", st.subBorderRadius);
+          if (st.subBoxShadow) root.style.setProperty("--sub-box-shadow", st.subBoxShadow);
           if (st.ttsEnabled) { ttsEnabled = true; ttsVoice = st.ttsVoice || null; ttsRate = (st.ttsRate || 10) / 10; }
           else { ttsEnabled = false; speechSynthesis.cancel(); }
           if (st.subAnimation) _animType = st.subAnimation;
