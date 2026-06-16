@@ -12,6 +12,7 @@
     RT = "__ARA_REQUEST_TRANSCRIPT__",
     RS = "__ARA_TRANSCRIPT_RESULT__";
   let _targetLang = "ar";
+  let _sourceLang = "en";
   function _(e) {
     try {
       const t = new URL(e);
@@ -30,26 +31,13 @@
     return null;
   }
   function P(e) {
-    const t = (o) => {
-        const c = o.languageCode.toLowerCase(),
-          r = o.vssId?.toLowerCase() ?? "";
-        return c.startsWith("en") || r.includes("en-orig");
-      },
-      n = (o) => o.kind !== "asr" && !o.vssId?.startsWith("a."),
-      s = (o) => o.languageCode.toLowerCase() === "en",
-      a = (o) => {
-        const c = o.languageCode.toLowerCase(),
-          r = o.vssId?.toLowerCase() ?? "";
-        return c === "en-orig" || r.includes("en-orig");
-      };
-    return (
-      e.find((o) => t(o) && n(o) && s(o)) ||
-      e.find((o) => t(o) && n(o)) ||
-      e.find((o) => t(o) && a(o)) ||
-      e.find((o) => t(o) && o.kind === "asr" && s(o)) ||
-      e.find((o) => t(o) && o.kind === "asr") ||
-      null
-    );
+    const t = e.filter(n => n.kind !== "asr" && !n.vssId?.startsWith("a."));
+    if (t.length > 0) return t[0];
+    const n = e.filter(r => r.kind !== "asr");
+    if (n.length > 0) return n[0];
+    const o = e.filter(r => r.kind === "asr");
+    if (o.length > 0) return o[0];
+    return e[0] || null;
   }
   function m(e) {
     try {
@@ -70,22 +58,23 @@
     try {
     const t = P(e);
     if (!t) {
-      console.log("[AraSub] No English track found among", e.length, "tracks");
+      console.log("[AraSub] No subtitle track found among", e.length, "tracks");
       const n = { type: T, payload: e.map(r => r.baseUrl && _pot ? {...r, baseUrl: addPot(r.baseUrl)} : r) };
       ((u = n), window.postMessage(n, "*"));
       return;
     }
+    _sourceLang = t.languageCode ? t.languageCode.replace(/-orig$/, "") : "en";
     const pageData = X();
     if (pageData) {
-      console.log("[AraSub] Using preloaded transcript from page data");
-      const g = { type: A, payload: { json3: JSON.stringify(pageData), track: { languageCode: t.languageCode, name: t.name?.simpleText || t.languageCode } } };
+      console.log("[AraSub] Using preloaded transcript from page data, sourceLang:", _sourceLang);
+      const g = { type: A, payload: { json3: JSON.stringify(pageData), track: { languageCode: _sourceLang, name: t.name?.simpleText || _sourceLang }, sourceLang: _sourceLang } };
       ((u = g), window.postMessage(g, "*"));
       return;
     }
-    console.log("[AraSub] Fetching subtitle json3/XML for", t.languageCode);
+    console.log("[AraSub] Fetching subtitle json3/XML for", _sourceLang);
     try {
-      const json3Url = captUrl({ fmt: "json3", lang: t.languageCode }) || S(potUrl(t.baseUrl), "json3"),
-        tlangUrl = captUrl({ fmt: "json3", lang: t.languageCode, tlang: _targetLang }),
+      const json3Url = captUrl({ fmt: "json3", lang: _sourceLang }) || S(potUrl(t.baseUrl), "json3"),
+        tlangUrl = captUrl({ fmt: "json3", lang: _sourceLang, tlang: _targetLang }),
         s = await d(json3Url),
         a = await s.text(),
         o = tlangUrl ? await M(tlangUrl, true) : await M(potUrl(t.baseUrl));
@@ -102,9 +91,10 @@
           payload: {
             json3: a,
             track: {
-              languageCode: t.languageCode,
-              name: t.name?.simpleText || t.languageCode,
+              languageCode: _sourceLang,
+              name: t.name?.simpleText || _sourceLang,
             },
+            sourceLang: _sourceLang,
             ...(o
               ? {
                   translatedJson3: o,
@@ -132,7 +122,7 @@
           await new Promise((r) => setTimeout(r, 500));
         if (_pot) return I(e, true);
       }
-      const xmlUrl = captUrl({ fmt: "srv1", lang: t.languageCode }) || potUrl(t.baseUrl),
+      const xmlUrl = captUrl({ fmt: "srv1", lang: _sourceLang }) || potUrl(t.baseUrl),
         c = await d(xmlUrl),
         r = await c.text();
       if (!c.ok || !r || r.length === 0) {
@@ -140,7 +130,7 @@
         const g = await Y(l);
         if (g) {
           console.log("[AraSub] Recovered via youtubetranscript.com");
-          const w = { type: A, payload: { json3: JSON.stringify(g), track: { languageCode: t.languageCode, name: t.name?.simpleText || t.languageCode } } };
+          const w = { type: A, payload: { json3: JSON.stringify(g), track: { languageCode: _sourceLang, name: t.name?.simpleText || _sourceLang }, sourceLang: _sourceLang } };
           ((u = w), window.postMessage(w, "*"));
           return;
         }
@@ -153,9 +143,10 @@
         payload: {
           xml: r,
           track: {
-            languageCode: t.languageCode,
-            name: t.name?.simpleText || t.languageCode,
+            languageCode: _sourceLang,
+            name: t.name?.simpleText || _sourceLang,
           },
+          sourceLang: _sourceLang,
         },
       };
       ((u = h), window.postMessage(h, "*"));
@@ -164,7 +155,7 @@
       const g = await Y(l);
       if (g) {
         console.log("[AraSub] Recovered via youtubetranscript.com (catch)");
-        const w = { type: A, payload: { json3: JSON.stringify(g), track: { languageCode: t.languageCode, name: t.name?.simpleText || t.languageCode } } };
+        const w = { type: A, payload: { json3: JSON.stringify(g), track: { languageCode: _sourceLang, name: t.name?.simpleText || _sourceLang }, sourceLang: _sourceLang } };
         ((u = w), window.postMessage(w, "*"));
         return;
       }
@@ -266,9 +257,8 @@
         s = (n.searchParams.get("lang") ?? "").toLowerCase(),
         a = n.searchParams.get("tlang"),
         o = (n.searchParams.get("fmt") ?? "").toLowerCase(),
-        c = n.searchParams.get("v"),
-        r = s === "en" || s.startsWith("en-") || s === "en-orig";
-      return o === "json3" && r && !a && (!l || !c || c === l);
+        c = n.searchParams.get("v");
+      return o === "json3" && !a && (!l || !c || c === l);
     } catch {
       return !1;
     }
@@ -278,14 +268,15 @@
     i = !0;
     let n = null;
     try {
-      n = await M(captUrl({ fmt: "json3", lang: "en", tlang: _targetLang }) || addTlang(e, _targetLang), true);
+      n = await M(captUrl({ fmt: "json3", lang: _sourceLang, tlang: _targetLang }) || addTlang(e, _targetLang), true);
     } catch {}
     console.log("[AraSub] Intercepted timedtext json3:", t.length, "bytes");
     const s = {
       type: A,
       payload: {
         json3: t,
-        track: { languageCode: "en", name: "YouTube timedtext English" },
+        track: { languageCode: _sourceLang, name: "YouTube timedtext" },
+        sourceLang: _sourceLang,
         ...(n
           ? {
               translatedJson3: n,
@@ -491,18 +482,18 @@
         i && u
           ? (console.log("[AraSub] Re-sending cached subtitle data to ISOLATED"), window.postMessage(u, "*"))
           : i || L();
-      } else if (d?.type === RS && d.data != null) {
+      } else if (d?.type === RS) {
         Z(d.data, d.requestId);
       } else if (d?.type === SL && d.lang) {
         _targetLang = d.lang;
-        console.log("[AraSub] Target language set to:", _targetLang);
+        _sourceLang = d.sourceLang || _sourceLang;
+        console.log("[AraSub] Target language set to:", _targetLang, "source:", _sourceLang);
         i = false;
         u = null;
         if (_captionTracks) I(_captionTracks);
         else L();
       }
     }));
-  // AraSub Player Timing
   let _p = null;
   let _rid = 0;
   let _lt = 0;

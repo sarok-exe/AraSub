@@ -3,7 +3,7 @@
 
   try {
     const e = document.createElement("script");
-    e.src = chrome.runtime.getURL("content-main.js");
+    e.src = chrome.runtime.getURL("src/content/content-main.js");
     e.onload = function() { e.remove(); };
     (document.head || document.documentElement || document).appendChild(e);
   } catch (e) {
@@ -33,7 +33,7 @@
     },
     ot = new Set(["a","an","the","of","to","for","in","on","at","by","with","from","as","is","are","was","were","be","been","being","and","or","but","so","if","that","this","these","those","i","you","he","she","it","we","they","me","him","her","us","them","my","your","his","its","our","their"]);
 
-  let _pt = null, _ps = null, mixedEnabled = !1;
+  let _pt = null, _ps = null, mixedEnabled = !1, _enabled = !0, _sourceLang = "en";
 
   function Te(e) {
     return e.replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&#39;/g,"'");
@@ -111,19 +111,17 @@
   function lt(e) { return ct(e); }
 
   function ct(e) {
-    const t = (l) => { const h = l.languageCode.toLowerCase(), d = l.vssId?.toLowerCase() ?? ""; return h.startsWith("en") || d.includes("en-orig"); },
+    const t = (l) => {
+        const h = l.languageCode ? l.languageCode.toLowerCase() : "";
+        return h.length > 0;
+      },
       n = (l) => l.kind !== "asr" && !l.vssId?.startsWith("a."),
-      r = (l) => l.languageCode.toLowerCase() === "en",
-      o = (l) => { const h = l.languageCode.toLowerCase(), d = l.vssId?.toLowerCase() ?? ""; return h === "en-orig" || d.includes("en-orig"); },
-      a = e.find((l) => t(l) && n(l) && r(l));
+      r = (l) => t(l) && n(l);
+    let a = e.find(r);
     if (a) return a;
-    const i = e.find((l) => t(l) && n(l));
+    const i = e.find((l) => t(l) && l.kind === "asr");
     if (i) return i;
-    const c = e.find((l) => t(l) && o(l));
-    if (c) return c;
-    const f = e.find((l) => t(l) && l.kind === "asr" && r(l));
-    if (f) return f;
-    return e.find((l) => t(l) && l.kind === "asr") || null;
+    return e.find((l) => t(l)) || null;
   }
 
   function ut(e) { return e.trim() ? e.split(/\s+/).filter((t) => t.length > 0) : []; }
@@ -566,7 +564,7 @@
   }
 
   function J(e, t) {
-    if (!w) return;
+    if (!w || !_enabled) return;
     const n = w.querySelector("#langtube-subtitle-container");
     n && (Z(),
       n.style.setProperty("--anm-duration", (_animSpeed / 1000) + "s"),
@@ -619,6 +617,7 @@
   }
 
   function de(e) {
+    if (!_enabled) return;
     const t = document.querySelector("video");
     if (!t) return;
     const n = gn(_pt || t.currentTime);
@@ -667,7 +666,7 @@
       if (n !== M) { console.log("[AraSub] Translation cancelled: video changed"); return; }
       try {
         const s = c.map(l => l.replace(/\n/g, ' '));
-        const p = await chrome.runtime.sendMessage({ type: "TRANSLATE", payload: { texts: s, targetLang: t } });
+        const p = await chrome.runtime.sendMessage({ type: "TRANSLATE", payload: { texts: s, targetLang: t, sourceLang: _sourceLang } });
         if (p.success && p.data) {
           const h = p.data.translated.split("\n");
           h.length === c.length ? h.forEach((d, idx) => Ke(e, c[idx], d.trim())) : (console.warn(`[AraSub] Batch line mismatch: expected ${c.length}, got ${h.length}`), (await bn(e, c, t, n)) === 0 && i++);
@@ -688,7 +687,7 @@
       const results = await Promise.all(batch.map(async (a) => {
         if (r !== M) return null;
         try {
-          const p = await chrome.runtime.sendMessage({ type: "TRANSLATE", payload: { texts: [a], targetLang: n } });
+          const p = await chrome.runtime.sendMessage({ type: "TRANSLATE", payload: { texts: [a], targetLang: n, sourceLang: _sourceLang } });
           if (p.success && p.data) return { text: a, translated: p.data.translated.trim() };
         } catch {}
         return null;
@@ -735,13 +734,14 @@
     try {
       if (((_ = ke(e)), _.length === 0)) { x("no_subtitle"); return; }
       if ((console.log(`[AraSub] Parsed ${_.length} subtitle cues from pre-fetched XML`), n !== M)) return;
+      if (!_enabled) { console.log("[AraSub] Disabled, skipping render"); return; }
       if (!w && !re()) { console.warn("[AraSub] Failed to mount Shadow DOM — #movie_player not found"); return; }
       pe();
       try {
         const r = await chrome.storage.sync.get("targetLanguage");
         if (r.targetLanguage && r.targetLanguage !== I) {
           I = r.targetLanguage;
-          window.postMessage({ type: sl, lang: I }, "*");
+          window.postMessage({ type: sl, lang: I, sourceLang: _sourceLang }, "*");
         }
       } catch {}
       await fe(_, I, n);
@@ -754,13 +754,14 @@
     try {
       if (((_ = rt(e)), _.length === 0)) { x("no_subtitle"); return; }
       if ((console.log(`[AraSub] Parsed ${_.length} display-timed cues from pre-fetched json3`), n !== M)) return;
+      if (!_enabled) { console.log("[AraSub] Disabled, skipping render"); return; }
       if (!w && !re()) { console.warn("[AraSub] Failed to mount Shadow DOM — #movie_player not found"); return; }
       pe();
       try {
         const r = await chrome.storage.sync.get("targetLanguage");
         if (r.targetLanguage && r.targetLanguage !== I) {
           I = r.targetLanguage;
-          window.postMessage({ type: sl, lang: I }, "*");
+          window.postMessage({ type: sl, lang: I, sourceLang: _sourceLang }, "*");
         }
       } catch {}
       if (t.translatedJson3 && xn(I)) {
@@ -777,8 +778,10 @@
   async function kn(e) {
     B = !0;
     const t = lt(e);
-    if (!t) { (x("no_subtitle"), console.log("[AraSub] No English subtitle track found")); return; }
-    console.log(`[AraSub] Selected track: ${t.name.simpleText} (${t.languageCode})`);
+    if (!t) { (x("no_subtitle"), console.log("[AraSub] No subtitle track found")); return; }
+    _sourceLang = t.languageCode ? t.languageCode.replace(/-orig$/, "") : "en";
+    chrome.storage.local.set({ sourceLanguage: _sourceLang }).catch(() => {});
+    console.log(`[AraSub] Selected track: ${t.name?.simpleText || t.languageCode} (${_sourceLang})`);
     const n = ++M;
     try {
       const r = await fetch(t.baseUrl);
@@ -786,13 +789,14 @@
       const o = await r.text();
       if (n !== M) return;
       if (((_ = ke(o)), _.length === 0)) { x("no_subtitle"); return; }
-      if ((console.log(`[AraSub] Parsed ${_.length} subtitle cues`), !w && !re())) { console.warn("[AraSub] Failed to mount Shadow DOM — #movie_player not found"); return; }
+      if ((console.log(`[AraSub] Parsed ${_.length} subtitle cues`), !_enabled)) { console.log("[AraSub] Disabled, skipping render"); return; }
+      if (!w && !re()) { console.warn("[AraSub] Failed to mount Shadow DOM — #movie_player not found"); return; }
       pe();
       try {
         const a = await chrome.storage.sync.get("targetLanguage");
         if (a.targetLanguage && a.targetLanguage !== I) {
           I = a.targetLanguage;
-          window.postMessage({ type: sl, lang: I }, "*");
+          window.postMessage({ type: sl, lang: I, sourceLang: _sourceLang }, "*");
         }
       } catch {}
       await fe(_, I, n);
@@ -824,20 +828,25 @@
       if (e.source !== window) return;
       const t = e.data;
       if (t)
-        if (t.type === Ze) { const n = t.payload; vn(n.xml, n.track).catch((r) => { console.warn("[AraSub] handleSubtitleXML error:", r); }); }
-        else if (t.type === et) { const n = t.payload; Sn(n.json3, { ...n.track, translatedJson3: n.translatedJson3, translatedTrack: n.translatedTrack }).catch((r) => { console.warn("[AraSub] handleSubtitleJson3 error:", r); }); }
+        if (t.type === Ze) {
+          const n = t.payload;
+          _sourceLang = n.sourceLang || _sourceLang;
+          chrome.storage.local.set({ sourceLanguage: _sourceLang }).catch(() => {});
+          vn(n.xml, n.track).catch((r) => { console.warn("[AraSub] handleSubtitleXML error:", r); });
+        }
+        else if (t.type === et) {
+          const n = t.payload;
+          _sourceLang = n.sourceLang || _sourceLang;
+          chrome.storage.local.set({ sourceLanguage: _sourceLang }).catch(() => {});
+          Sn(n.json3, { ...n.track, translatedJson3: n.translatedJson3, translatedTrack: n.translatedTrack }).catch((r) => { console.warn("[AraSub] handleSubtitleJson3 error:", r); });
+        }
         else if (t.type === TR) {
           const vid = t.videoId, rid = t.requestId;
           if (!vid) return;
           const respond = (data) => window.postMessage({ type: TS, data, requestId: rid }, "*");
-          fetch(`https://youtubetranscript.com/api?vid=${encodeURIComponent(vid)}&lang=en`)
-            .then((res) => { if (!res.ok) throw new Error("HTTP " + res.status); return res.json(); })
-            .then((data) => respond(JSON.stringify(data)))
-            .catch(() => {
-              chrome.runtime.sendMessage({ type: "PROXY_TRANSCRIPT", payload: { videoId: vid } })
-                .then((r) => respond(r.success && r.data ? r.data.raw : null))
-                .catch(() => respond(null));
-            });
+          chrome.runtime.sendMessage({ type: "PROXY_TRANSCRIPT", payload: { videoId: vid } })
+            .then((r) => respond(r.success && r.data ? r.data.raw : null))
+            .catch(() => respond(null));
         }
         else if (t.type === "__ARA_TIMING__") { _pt = t.t; _ps = t.ps; }
         else t.type === Qe && kn(t.payload).catch((n) => { console.warn("[AraSub] handleCaptionTracks error:", n); });
@@ -963,7 +972,9 @@
       document.addEventListener("keydown", (e) => { e.key === "Escape" && H && Z(); }));
   }
 
-  chrome.storage.local.get(["ttsEnabled","ttsVoice","ttsRate","subDelay","fontFamily","textColor","bgColor","bgOpacity","subPosition","subAnimation","subAnimationSpeed","subBorder","subBorderRadius","subBoxShadow"], function(st) {
+  chrome.storage.local.get(["ttsEnabled","ttsVoice","ttsRate","subDelay","fontFamily","textColor","bgColor","bgOpacity","subPosition","subAnimation","subAnimationSpeed","subBorder","subBorderRadius","subBoxShadow","enabled","sourceLanguage"], function(st) {
+    _enabled = st.enabled !== false;
+    _sourceLang = st.sourceLanguage || "en";
     ttsEnabled = !!st.ttsEnabled;
     ttsVoice = st.ttsVoice || null;
     ttsRate = (st.ttsRate || 10) / 10;
@@ -988,6 +999,21 @@
     document.addEventListener("DOMContentLoaded", () => { ie(location.href) && !B && me(); }, { once: !0 }),
     chrome.storage.onChanged.addListener(function (e, t) {
       if (t === "local") {
+        if (e.enabled) {
+          const wasEnabled = _enabled;
+          _enabled = e.enabled.newValue !== false;
+          if (wasEnabled && !_enabled) {
+            console.log("[AraSub] Disabled — clearing subtitles");
+            qe();
+            Ve();
+            be();
+            pn();
+          } else if (!wasEnabled && _enabled && F && ie(location.href)) {
+            console.log("[AraSub] Enabled — re-initializing");
+            B = !1;
+            me();
+          }
+        }
         if (e.mixedSubtitle) {
           mixedEnabled = e.mixedSubtitle.newValue === !0;
           console.log("[AraSub] mixed toggled:", mixedEnabled);
@@ -1034,8 +1060,9 @@
       }
       if (msg.type === "LANG_CHANGED") {
         I = msg.lang;
-        window.postMessage({ type: sl, lang: I }, "*");
-        console.log("[AraSub] Language changed to:", I);
+        _sourceLang = msg.sourceLang || _sourceLang;
+        window.postMessage({ type: sl, lang: I, sourceLang: _sourceLang }, "*");
+        console.log("[AraSub] Language changed to:", I, "source:", _sourceLang);
         sendResponse({ success: !0 });
       }
     }),

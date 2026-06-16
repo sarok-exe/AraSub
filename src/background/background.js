@@ -110,70 +110,70 @@ async function lookupWiktionary(r) {
 const TRANSLATE_TIMEOUT = 5000,
   MYMEMORY_WARNING = /MYMEMORY WARNING.*ALL AVAILABLE FREE TRANSLATIONS/i;
 
-async function googleTranslate(r, e, t) {
-  const n = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=${encodeURIComponent(e)}&dt=t&q=${encodeURIComponent(r)}`,
-    o = new AbortController(),
-    i = setTimeout(() => o.abort(), TRANSLATE_TIMEOUT),
-    s = t ? combineSignals(t, o.signal) : o.signal;
+async function googleTranslate(r, e, t, n) {
+  const o = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(t)}&tl=${encodeURIComponent(e)}&dt=t&q=${encodeURIComponent(r)}`,
+    i = new AbortController(),
+    s = setTimeout(() => i.abort(), TRANSLATE_TIMEOUT),
+    a = n ? combineSignals(n, i.signal) : i.signal;
   try {
-    const a = await fetch(n, { signal: s });
-    if (!a.ok) throw new Error(`Google translate HTTP ${a.status}`);
-    const l = await a.json();
-    if (!Array.isArray(l) || !Array.isArray(l[0]))
+    const l = await fetch(o, { signal: a });
+    if (!l.ok) throw new Error(`Google translate HTTP ${l.status}`);
+    const c = await l.json();
+    if (!Array.isArray(c) || !Array.isArray(c[0]))
       throw new Error("Google translate: invalid response structure");
-    const c = l[0],
-      u = [];
-    for (const f of c)
-      Array.isArray(f) && typeof f[0] == "string" && u.push(f[0]);
-    const y = u.join("\n");
+    const u = c[0],
+      f = [];
+    for (const h of u)
+      Array.isArray(h) && typeof h[0] == "string" && f.push(h[0]);
+    const y = f.join("\n");
     if (!y) throw new Error("Google translate: empty translation result");
     return y;
   } finally {
-    clearTimeout(i);
+    clearTimeout(s);
   }
 }
 
-async function myMemoryTranslate(r, e, t) {
-  const n = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(r).replace(/%20/g, "+")}&langpair=${encodeURIComponent(`en|${e}`)}`,
-    o = new AbortController(),
-    i = setTimeout(() => o.abort(), TRANSLATE_TIMEOUT),
-    s = t ? combineSignals(t, o.signal) : o.signal;
+async function myMemoryTranslate(r, e, t, n) {
+  const o = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(r).replace(/%20/g, "+")}&langpair=${encodeURIComponent(`${t}|${e}`)}`,
+    i = new AbortController(),
+    s = setTimeout(() => i.abort(), TRANSLATE_TIMEOUT),
+    a = n ? combineSignals(n, i.signal) : i.signal;
   try {
-    const a = await fetch(n, { signal: s });
-    if (!a.ok) throw new Error(`MyMemory HTTP ${a.status}`);
-    const c = (await a.json())?.responseData?.translatedText ?? "";
+    const l = await fetch(o, { signal: a });
+    if (!l.ok) throw new Error(`MyMemory HTTP ${l.status}`);
+    const c = (await l.json())?.responseData?.translatedText ?? "";
     if (!c || MYMEMORY_WARNING.test(c))
       throw new Error("MyMemory: quota exceeded or empty response");
     return c;
   } finally {
-    clearTimeout(i);
+    clearTimeout(s);
   }
 }
 
-async function lingvaTranslate(r, e, t) {
-  const n = `https://lingva.ml/api/v1/en/${encodeURIComponent(e)}/${encodeURIComponent(r)}`,
-    o = new AbortController(),
-    i = setTimeout(() => o.abort(), TRANSLATE_TIMEOUT),
-    s = t ? combineSignals(t, o.signal) : o.signal;
+async function lingvaTranslate(r, e, t, n) {
+  const o = `https://lingva.ml/api/v1/${encodeURIComponent(t)}/${encodeURIComponent(e)}/${encodeURIComponent(r)}`,
+    i = new AbortController(),
+    s = setTimeout(() => i.abort(), TRANSLATE_TIMEOUT),
+    a = n ? combineSignals(n, i.signal) : i.signal;
   try {
-    const a = await fetch(n, { signal: s });
-    if (!a.ok) throw new Error(`Lingva HTTP ${a.status}`);
-    const c = (await a.json())?.translation ?? "";
+    const l = await fetch(o, { signal: a });
+    if (!l.ok) throw new Error(`Lingva HTTP ${l.status}`);
+    const c = (await l.json())?.translation ?? "";
     if (!c) throw new Error("Lingva: empty translation result");
     return c;
   } finally {
-    clearTimeout(i);
+    clearTimeout(s);
   }
 }
 
 const ENGINES = [googleTranslate, myMemoryTranslate, lingvaTranslate];
 
-async function translateTexts(r, e, t) {
-  for (const n of ENGINES)
+async function translateTexts(r, e, t, n) {
+  for (const o of ENGINES)
     try {
-      return { translated: await n(r, e, t) };
-    } catch (o) {
-      console.warn(`[AraSub] ${n.name} failed:`, o);
+      return { translated: await o(r, e, t, n) };
+    } catch (i) {
+      console.warn(`[AraSub] ${o.name} failed:`, i);
       continue;
     }
   return { error: "ALL_ENGINES_FAILED" };
@@ -194,7 +194,6 @@ function combineSignals(...r) {
   return e.signal;
 }
 
-// Channel promo: increment video counter every 50 views
 const PROMO_CHANNEL = "https://www.youtube.com/@sarok_ibnx";
 const PROMO_INTERVAL = 50;
 
@@ -229,17 +228,18 @@ chrome.runtime.onMessage.addListener((r, e, t) => {
       return true;
     }
     case "TRANSLATE": {
-      const { texts: n, targetLang: o } = r.payload,
-        i = n.join("\n");
-      translateTexts(i, o)
-        .then((s) => {
-          "error" in s
-            ? t({ success: !1, error: s.error })
-            : t({ success: !0, data: { translated: s.translated } });
+      const { texts: n, targetLang: o, sourceLang: i } = r.payload,
+        s = i || "en",
+        a = n.join("\n");
+      translateTexts(a, o, s)
+        .then((l) => {
+          "error" in l
+            ? t({ success: !1, error: l.error })
+            : t({ success: !0, data: { translated: l.translated } });
         })
-        .catch((s) => {
-          const a = s instanceof Error ? s.message : "Unknown error";
-          t({ success: !1, error: a });
+        .catch((l) => {
+          const c = l instanceof Error ? l.message : "Unknown error";
+          t({ success: !1, error: c });
         });
       break;
     }

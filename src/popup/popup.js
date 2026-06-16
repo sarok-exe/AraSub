@@ -218,23 +218,73 @@ function loadVocab() {
     tab.addEventListener('click', () => switchTab(tab.dataset.tab));
   });
 
-  // Language selector
+  // Extension toggle (on/off)
+  const extToggle = document.getElementById('extension-toggle');
+  if (extToggle) {
+    chrome.storage.local.get('enabled', (r) => {
+      const enabled = r.enabled !== false;
+      extToggle.classList.toggle('on', enabled);
+    });
+    extToggle.addEventListener('click', () => {
+      const on = extToggle.classList.toggle('on');
+      chrome.storage.local.set({ enabled: on }, () => {
+        showToast(on ? "AraSub enabled" : "AraSub disabled");
+        chrome.tabs.query({ url: "*://www.youtube.com/*" }, (tabs) => {
+          for (const tab of tabs) {
+            chrome.tabs.sendMessage(tab.id, { type: "STYLE_CHANGED" }).catch(() => {});
+          }
+        });
+      });
+    });
+  }
+
+  // Language selector with source-language restriction
   const langSelect = document.getElementById('lang-select');
   if (langSelect) {
     chrome.storage.sync.get("targetLanguage", (r) => {
       if (r.targetLanguage) langSelect.value = r.targetLanguage;
     });
+    chrome.storage.local.get("sourceLanguage", (r) => {
+      const srcLang = r.sourceLanguage || "en";
+      applyLangRestriction(langSelect, srcLang);
+    });
     langSelect.addEventListener('change', () => {
       chrome.storage.sync.set({ targetLanguage: langSelect.value }, () => {
         showToast("✓ Saved");
-        // Notify active YouTube tabs
-        chrome.tabs.query({ url: "*://www.youtube.com/*" }, (tabs) => {
-          for (const tab of tabs) {
-            chrome.tabs.sendMessage(tab.id, { type: "LANG_CHANGED", lang: langSelect.value }).catch(() => {});
-          }
+        chrome.storage.local.get("sourceLanguage", (r) => {
+          const srcLang = r.sourceLanguage || "en";
+          chrome.tabs.query({ url: "*://www.youtube.com/*" }, (tabs) => {
+            for (const tab of tabs) {
+              chrome.tabs.sendMessage(tab.id, { type: "LANG_CHANGED", lang: langSelect.value, sourceLang: srcLang }).catch(() => {});
+            }
+          });
         });
       });
     });
+  }
+
+  function applyLangRestriction(select, sourceLang) {
+    const enOption = select.querySelector('option[value="en"]');
+    if (!enOption) return;
+    if (sourceLang && sourceLang !== "en") {
+      enOption.disabled = true;
+      enOption.textContent = "English (unavailable — video is not in English)";
+      if (select.value === "en") {
+        const firstNonEn = select.querySelector('option:not([value="en"]):not([disabled])');
+        if (firstNonEn) {
+          select.value = firstNonEn.value;
+          chrome.storage.sync.set({ targetLanguage: select.value });
+          chrome.tabs.query({ url: "*://www.youtube.com/*" }, (tabs) => {
+            for (const tab of tabs) {
+              chrome.tabs.sendMessage(tab.id, { type: "LANG_CHANGED", lang: select.value, sourceLang: sourceLang }).catch(() => {});
+            }
+          });
+        }
+      }
+    } else {
+      enOption.disabled = false;
+      enOption.textContent = "English (no translation)";
+    }
   }
 
   // Groq API key
@@ -471,12 +521,20 @@ function loadVocab() {
 })();
 chrome.storage.onChanged.addListener((changes, area) => {
   try {
-    if (area === 'local' && changes.subtitleStatus) {
-      const s = changes.subtitleStatus.newValue;
-      const status = typeof s === 'object' ? s?.status : (s || 'not_video_page');
-      const progress = typeof s === 'object' ? s?.progress : undefined;
-      if (main) main.innerHTML = renderContent(status, progress);
-      document.getElementById('btn-download')?.addEventListener('click', handleDownload);
+    if (area === 'local') {
+      if (changes.subtitleStatus) {
+        const s = changes.subtitleStatus.newValue;
+        const status = typeof s === 'object' ? s?.status : (s || 'not_video_page');
+        const progress = typeof s === 'object' ? s?.progress : undefined;
+        if (main) main.innerHTML = renderContent(status, progress);
+        document.getElementById('btn-download')?.addEventListener('click', handleDownload);
+      }
+      if (changes.sourceLanguage) {
+        const langSelect = document.getElementById('lang-select');
+        if (langSelect) {
+          applyLangRestriction(langSelect, changes.sourceLanguage.newValue || "en");
+        }
+      }
     }
   } catch (e) { logError("onChanged", e); }
 });
