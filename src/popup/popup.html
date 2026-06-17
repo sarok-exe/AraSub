@@ -5,9 +5,11 @@
   <meta name="viewport" content="width=360" />
   <title>AraSub</title>
 <style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
 * { margin: 0; padding: 0; box-sizing: border-box; }
 body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   background: #0f0f0f;
   color: #e0e0e0;
   width: 320px;
@@ -83,10 +85,10 @@ label {
   font-weight: 600;
   text-decoration: none;
 }
-.btn-primary { background: #1a73e8; color: #fff; margin-top: 10px; }
-.btn-primary:hover { background: #1557b0; }
+.btn-primary { background: #D4AF37; color: #1a1a1a; margin-top: 10px; }
+.btn-primary:hover { background: #C5A028; }
 .btn-primary:disabled { opacity: 0.5; cursor: default; }
-.btn-primary:disabled:hover { background: #1a73e8; }
+.btn-primary:disabled:hover { background: #D4AF37; }
 .btn-secondary { background: #2a2a2a; color: #ccc; }
 .btn-secondary:hover { background: #333; }
 .state-translating { text-align: center; }
@@ -286,11 +288,7 @@ input[type="text"]:focus, input[type="password"]:focus { border-color: #4CAF50; 
 
 <div class="header">
   <div class="logo">
-    <svg viewBox="0 0 100 100" fill="none">
-      <rect width="100" height="100" rx="20" fill="#1a73e8"/>
-      <path d="M30 55 L45 38 L38 55 L55 55 L40 72 L47 55 Z" fill="#fff" opacity="0.95"/>
-      <text x="72" y="72" font-size="48" font-weight="bold" fill="#fff" font-family="sans-serif">ع</text>
-    </svg>
+    <img src="../../assets/icons/logo-48.png" alt="AraSub" width="28" height="28" style="border-radius:6px">
   </div>
   <div class="header-text">
     <div class="title">AraSub</div>
@@ -309,6 +307,8 @@ input[type="text"]:focus, input[type="password"]:focus { border-color: #4CAF50; 
 <div class="tabs">
   <div class="tab active" data-tab="subtitles">Subtitles</div>
   <div class="tab" data-tab="vocab">Vocabulary</div>
+  <div class="tab" data-tab="practice">Practice</div>
+  <div class="tab" data-tab="account">Account</div>
   <div class="tab" data-tab="settings">Settings</div>
 </div>
 
@@ -322,6 +322,72 @@ input[type="text"]:focus, input[type="password"]:focus { border-color: #4CAF50; 
     <div id="vocab-list"><div class="vocab-empty">No words saved yet.<br>Click a subtitle word, then "Save to Vocab".</div></div>
   </div>
 </div>
+
+<div class="tab-content" id="tab-practice">
+  <div class="card" style="text-align:center;border-color:#4CAF50">
+    <h2>Word Practice</h2>
+    <p style="font-size:13px;color:#ccc;margin-bottom:12px">Test your vocabulary with AI-generated quizzes.</p>
+    <div style="font-size:48px;margin-bottom:12px">🎯</div>
+    <p style="font-size:12px;color:#888;margin-bottom:16px">
+      Pick a word → 3 sentences, only 1 correct<br>
+      Earn XP, build streaks, master your words
+    </p>
+    <div id="practice-tier-info" style="font-size:11px;margin-bottom:8px"></div>
+    <button class="btn btn-primary" id="btn-open-practice" style="display:block;width:100%;text-align:center">Open Practice</button>
+  </div>
+</div>
+
+  <div class="tab-content" id="tab-account">
+    <div id="account-logged-out">
+      <div style="font-size:10px;color:#666;margin-bottom:8px;text-align:center">Sign in to sync your vocabulary and training across devices</div>
+      <div class="card">
+        <h2>Sign In</h2>
+        <button class="btn btn-primary" id="btn-google-signin" style="width:100%;margin-bottom:10px;display:flex;align-items:center;justify-content:center;gap:8px">
+          <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20H42V20H24v8h11.3c-1.1 3-3.2 5.6-5.9 7.2l.1.1 9.5 7.4.1-.1C42 39 44 33.4 44 27c0-1.1-.1-2.1-.4-3z"/><path fill="#FF3D00" d="M12 28.4l-.2-.1-9.4-7.3h.1C4.5 25.7 8.8 30 14 32.2c1.8.8 3.8 1.3 5.8 1.4l-7.8-5.2z"/><path fill="#4CAF50" d="M24 44c5.4 0 10.4-1.8 14.2-4.8l-9.5-7.4c-2.8 1.8-6.3 2.8-10.1 2.4l-7.8 5.2C13.5 42.2 18.5 44 24 44z"/><path fill="#1976D2" d="M10 24c0-1.6.3-3.2.8-4.7L10 19.2l-9.5-7.4C.2 14.7 0 17.8 0 21s.2 6.3.6 9.2L10 24z"/><path fill="#1976D2" d="M24 4c3.1 0 5.9 1.1 8.1 3.1l7.2-7.2C35.4-1.2 29.9-4 24-4 14.4-4 6.2 2.2 2.5 11.2l9.5 7.4C14.5 11.8 18.8 8 24 4z"/></svg>
+          Sign in with Google
+        </button>
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+          <hr style="flex:1;border:none;border-top:1px solid #2a2a2a">
+          <span style="font-size:10px;color:#555">OR</span>
+          <hr style="flex:1;border:none;border-top:1px solid #2a2a2a">
+        </div>
+        <div class="form-group">
+          <label>Email</label>
+          <input type="text" id="auth-email" placeholder="your@email.com">
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="auth-password" placeholder="At least 6 characters">
+        </div>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-primary" id="btn-login" style="flex:1">Sign In</button>
+          <button class="btn btn-secondary" id="btn-signup" style="flex:1">Sign Up</button>
+        </div>
+        <div id="auth-message" style="font-size:11px;margin-top:8px;min-height:16px"></div>
+      </div>
+    </div>
+    <div id="account-logged-in" style="display:none">
+      <div class="card">
+        <h2>Account</h2>
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+          <div id="account-avatar" style="width:36px;height:36px;border-radius:50%;background:#4CAF50;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px;color:#fff;flex-shrink:0"></div>
+          <div>
+            <div id="account-email" style="color:#fff;font-weight:600;font-size:13px"></div>
+            <div id="account-tier" style="font-size:11px;color:#888"></div>
+          </div>
+        </div>
+        <div id="account-sync-status" style="font-size:11px;color:#4CAF50;margin-bottom:10px">✓ Sync enabled</div>
+        <div id="account-upgrade" style="display:none;margin-bottom:12px">
+          <p style="font-size:11px;color:#888;margin-bottom:8px">Upgrade to unlock unlimited vocabulary, AI explanations, and more.</p>
+          <button class="btn btn-primary" id="btn-upgrade-pro" style="width:100%;margin-bottom:4px">Upgrade to Pro — $4.99/mo</button>
+          <button class="btn btn-primary" id="btn-upgrade-premium" style="width:100%">Upgrade to Premium — $9.99/mo</button>
+        </div>
+        <div id="account-quota" style="font-size:11px;color:#888;margin-bottom:12px"></div>
+        <button class="btn btn-secondary" id="btn-logout" style="width:100%">Sign Out</button>
+        <div id="auth-message-in" style="font-size:11px;margin-top:8px;min-height:16px"></div>
+      </div>
+    </div>
+  </div>
 
 <div class="tab-content" id="tab-settings">
   <div class="card">
@@ -358,7 +424,7 @@ input[type="text"]:focus, input[type="password"]:focus { border-color: #4CAF50; 
         <div style="color:#aaa;font-size:11px;margin-top:2px">Support the creator of AraSub</div>
       </div>
     </div>
-    <a href="https://www.youtube.com/@sarok_ibnx?sub_confirmation=1" target="_blank" class="btn btn-primary" style="display:block;text-align:center;margin-top:8px;background:#4CAF50;color:#fff;text-decoration:none">Subscribe to @sarok_ibnx 🎬</a>
+    <a href="https://www.youtube.com/@sarok_ibnx?sub_confirmation=1" target="_blank" class="btn btn-primary" style="display:block;text-align:center;margin-top:8px;text-decoration:none">Subscribe to @sarok_ibnx 🎬</a>
     <div style="color:#666;font-size:10px;margin-top:6px;text-align:center">Promo shows every 50 videos</div>
   </div>
 
@@ -483,13 +549,10 @@ input[type="text"]:focus, input[type="password"]:focus { border-color: #4CAF50; 
     <button class="btn btn-secondary" id="test-tts" style="width:100%">Test Voice</button>
   </div>
 
-  <div class="card">
-    <h2>Groq AI (Free)</h2>
-    <div class="form-group">
-      <label>Groq API Key (for "Explain" feature)</label>
-      <input type="password" id="groq-key" placeholder="gsk_...">
-      <button class="btn btn-secondary" id="save-groq-key" style="margin-top:6px;width:100%">Save Key</button>
-    </div>
+  <div class="card" id="groq-status-card">
+    <h2>AI Features</h2>
+    <p style="font-size:12px;color:#4CAF50;margin-bottom:4px">✓ AI explanations and training are active</p>
+    <p style="font-size:11px;color:#888">Powered by Groq AI — no API key needed</p>
   </div>
 
   <div class="card">

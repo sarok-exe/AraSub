@@ -1,3 +1,31 @@
+// --- Structured Error System ---
+function Err(code, message, context, data) {
+  const err = {
+    type: "ARA_ERROR",
+    code: code,
+    message: message,
+    context: context || "popup.unknown",
+    timestamp: Date.now(),
+    data: data || null
+  };
+  console.warn(`[${err.context}] ${err.code}: ${err.message}`, data || "");
+  _pushError(err);
+  return err;
+}
+
+function _pushError(err) {
+  const ctx = err.context.split(".")[1] || err.context;
+  const msg = err.code + ": " + err.message;
+  _errors.push({ ctx, msg, time: new Date().toLocaleTimeString() });
+  const bar = document.getElementById('error-bar');
+  const sum = document.getElementById('error-summary');
+  const list = document.getElementById('error-list');
+  if (!bar || !sum || !list) return;
+  bar.classList.add('has-errors');
+  sum.textContent = '⚠ ' + _errors.length + ' error' + (_errors.length > 1 ? 's' : '');
+  list.innerHTML = _errors.map(e => '<div class="error-item"><span class="ctx">[' + e.ctx + ']</span> <span class="msg">' + escapeHtml(e.msg) + '</span> <span class="time">' + e.time + '</span></div>').join('');
+}
+
 function escapeHtml(t) {
   return t.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 }
@@ -43,21 +71,25 @@ async function handleDownload() {
     let tabs;
     try { tabs = await chrome.tabs.query({ active: true, currentWindow: true }); } catch (e) {
       st.textContent = "Cannot access tabs. Check extension permissions.";
-      st.classList.add("error"); btn.disabled = false; btn.textContent = "Download"; return;
+      st.classList.add("error"); btn.disabled = false; btn.textContent = "Download";
+      Err("DOWNLOAD_TABS_FAILED", e.message, "popup.handleDownload"); return;
     }
     const tab = tabs[0];
     if (!tab || !tab.url || !tab.url.includes("youtube.com")) {
       st.textContent = "Open a YouTube video first";
-      st.classList.add("error"); btn.disabled = false; btn.textContent = "Download"; return;
+      st.classList.add("error"); btn.disabled = false; btn.textContent = "Download";
+      Err("DOWNLOAD_NOT_YOUTUBE", "Not on a YouTube page", "popup.handleDownload"); return;
     }
     let resp;
     try { resp = await chrome.tabs.sendMessage(tab.id, { type: "GET_SUBTITLES" }); } catch (e) {
       st.textContent = "AraSub not active. Refresh the YouTube page.";
-      st.classList.add("error"); btn.disabled = false; btn.textContent = "Download"; return;
+      st.classList.add("error"); btn.disabled = false; btn.textContent = "Download";
+      Err("DOWNLOAD_NO_CONTENT_SCRIPT", e.message, "popup.handleDownload"); return;
     }
     if (!resp || !resp.success || !resp.data || resp.data.length === 0) {
       st.textContent = "No subtitle data. Open a video with English CC.";
-      st.classList.add("error"); btn.disabled = false; btn.textContent = "Download"; return;
+      st.classList.add("error"); btn.disabled = false; btn.textContent = "Download";
+      Err("DOWNLOAD_NO_SUBTITLES", "No subtitle data available", "popup.handleDownload"); return;
     }
     const output = fmt === "srt" ? toSRT(resp.data, ct) : toTXT(resp.data, ct);
     const filename = "AraSub_" + (resp.videoId || "subtitles") + (fmt === "srt" ? ".srt" : ".txt");
@@ -72,7 +104,7 @@ async function handleDownload() {
   } catch (e) {
     st.textContent = "Error: " + (e.message || "Could not download");
     st.classList.add("error");
-    logError("download", e);
+    Err("DOWNLOAD_FAILED", e.message || "Could not download", "popup.handleDownload");
   }
   btn.disabled = false;
   btn.textContent = "Download";
@@ -144,25 +176,21 @@ const toast = document.getElementById('toast');
 const main = document.getElementById('main-content');
 const _errors = [];
 function saveSetting(key, val) {
-  chrome.storage.local.set({ [key]: val }).catch(() => {});
+  chrome.storage.local.set({ [key]: val }).catch((e) => {
+    Err("SAVE_SETTING_FAILED", e?.message || "Could not save setting", "popup.saveSetting", { key, val });
+  });
   showToast("✓ Saved");
 }
 function notifyStyleChange() {
   chrome.tabs.query({ url: "*://www.youtube.com/*" }, (tabs) => {
     for (const tab of tabs)
-      chrome.tabs.sendMessage(tab.id, { type: "STYLE_CHANGED" }).catch(() => {});
+      chrome.tabs.sendMessage(tab.id, { type: "STYLE_CHANGED" }).catch((e) => {
+        Err("STYLE_NOTIFY_FAILED", e?.message || "Could not notify tab", "popup.notifyStyleChange");
+      });
   });
 }
 function logError(ctx, err) {
-  const msg = err?.message || String(err || "unknown");
-  _errors.push({ ctx, msg, time: new Date().toLocaleTimeString() });
-  const bar = document.getElementById('error-bar');
-  const sum = document.getElementById('error-summary');
-  const list = document.getElementById('error-list');
-  if (!bar || !sum || !list) { console.warn(ctx, msg); return; }
-  bar.classList.add('has-errors');
-  sum.textContent = '⚠ ' + _errors.length + ' error' + (_errors.length > 1 ? 's' : '');
-  list.innerHTML = _errors.map(e => '<div class="error-item"><span class="ctx">[' + e.ctx + ']</span> <span class="msg">' + escapeHtml(e.msg) + '</span> <span class="time">' + e.time + '</span></div>').join('');
+  return Err("POPUP_ERROR", err?.message || String(err || "unknown"), "popup." + ctx);
 }
 document.getElementById('error-bar')?.addEventListener('click', function() {
   const list = document.getElementById('error-list');
@@ -176,13 +204,184 @@ function showToast(msg) {
     toast.className = "save-toast" + (msg !== "✓ Saved" && msg ? " error" : "");
     toast.classList.add('show');
     setTimeout(() => toast.classList.remove('show'), 1200);
-  } catch (e) { logError("showToast", e); }
+  } catch (e) { Err("TOAST_FAILED", e?.message || "Toast error", "popup.showToast"); }
 }
 
 function switchTab(name) {
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
   document.querySelectorAll('.tab-content').forEach(t => t.classList.toggle('active', t.id === 'tab-' + name));
   if (name === 'vocab') loadVocab();
+  if (name === 'practice') showPracticeTab();
+  if (name === 'account') refreshAccount();
+}
+
+// --- Firebase Auth ---
+const FIREBASE_API_KEY = "AIzaSyBoAtpKSU4VNISTfMa06jyKKdTUJxbzrX0";
+const AUTH_BASE = "https://identitytoolkit.googleapis.com/v1";
+const EXT_AUTH_URL = "https://arasub.pages.dev/?ext_auth=true";
+
+async function firebaseRequest(endpoint, body) {
+  const res = await fetch(`${AUTH_BASE}/${endpoint}?key=${FIREBASE_API_KEY}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error?.message || data.error || "Request failed");
+  return data;
+}
+
+async function handleEmailSignUp() {
+  const email = document.getElementById('auth-email')?.value?.trim();
+  const password = document.getElementById('auth-password')?.value;
+  if (!email || !password) { authMessage('Please fill in email and password', true); return; }
+  if (password.length < 6) { authMessage('Password must be at least 6 characters', true); return; }
+  authMessage('Creating account...');
+  try {
+    const data = await firebaseRequest("accounts:signUp", { email, password, returnSecureToken: true });
+    const idToken = data.idToken;
+    const firebaseUid = data.localId;
+    const userEmail = data.email;
+    chrome.runtime.sendMessage({ type: "LOGIN", payload: { token: idToken, firebaseUid, email: userEmail } }, () => {
+      authMessage('Account created! Welcome ' + userEmail);
+      setTimeout(refreshAccount, 500);
+    });
+  } catch (e) {
+    authMessage(e.message, true);
+    Err("FIREBASE_SIGNUP_FAILED", e.message, "popup.auth");
+  }
+}
+
+async function handleEmailSignIn() {
+  const email = document.getElementById('auth-email')?.value?.trim();
+  const password = document.getElementById('auth-password')?.value;
+  if (!email || !password) { authMessage('Please fill in email and password', true); return; }
+  authMessage('Signing in...');
+  try {
+    const data = await firebaseRequest("accounts:signInWithPassword", { email, password, returnSecureToken: true });
+    const idToken = data.idToken;
+    const firebaseUid = data.localId;
+    const userEmail = data.email;
+    chrome.runtime.sendMessage({ type: "LOGIN", payload: { token: idToken, firebaseUid, email: userEmail } }, () => {
+      authMessage('Signed in as ' + userEmail);
+      setTimeout(refreshAccount, 500);
+    });
+  } catch (e) {
+    authMessage(e.message, true);
+    Err("FIREBASE_SIGNIN_FAILED", e.message, "popup.auth");
+  }
+}
+
+// Google sign-in through website
+let googleAuthTabId = null;
+let googleAuthPoll = null;
+
+async function handleGoogleSignIn() {
+  const tab = await chrome.tabs.create({ url: EXT_AUTH_URL });
+  googleAuthTabId = tab.id;
+  authMessage('Waiting for Google sign-in...');
+  document.getElementById('btn-google-signin').disabled = true;
+  googleAuthPoll = setInterval(async () => {
+    try {
+      const t = await chrome.tabs.get(googleAuthTabId);
+      if (!t || !t.url) { clearGoogleAuthPoll(); return; }
+      const url = new URL(t.url);
+      if (url.hash && url.hash.startsWith('#token=')) {
+        const token = decodeURIComponent(url.hash.slice(7));
+        const email = url.searchParams.get('email') || '';
+        const firebaseUid = url.searchParams.get('uid') || '';
+        clearGoogleAuthPoll();
+        chrome.tabs.remove(googleAuthTabId);
+        googleAuthTabId = null;
+        document.getElementById('btn-google-signin').disabled = false;
+        chrome.runtime.sendMessage({ type: "LOGIN", payload: { token, firebaseUid, email } }, () => {
+          authMessage('Signed in with Google');
+          setTimeout(refreshAccount, 500);
+        });
+      }
+    } catch(e) {}
+  }, 800);
+}
+
+function clearGoogleAuthPoll() {
+  if (googleAuthPoll) {
+    clearInterval(googleAuthPoll);
+    googleAuthPoll = null;
+  }
+  document.getElementById('btn-google-signin').disabled = false;
+  googleAuthTabId = null;
+}
+
+// --- Auth ---
+function refreshAccount() {
+  chrome.runtime.sendMessage({ type: "GET_AUTH_STATUS" }, (resp) => {
+    const loggedOut = document.getElementById('account-logged-out');
+    const loggedIn = document.getElementById('account-logged-in');
+    if (!loggedOut || !loggedIn) return;
+    if (resp.success && resp.loggedIn) {
+      loggedOut.style.display = 'none';
+      loggedIn.style.display = 'block';
+      const emailEl = document.getElementById('account-email');
+      if (emailEl) emailEl.textContent = resp.email || 'Signed in';
+
+      const tierEl = document.getElementById('account-tier');
+      const upgradeEl = document.getElementById('account-upgrade');
+      const quotaEl = document.getElementById('account-quota');
+      const avatarEl = document.getElementById('account-avatar');
+      if (avatarEl) {
+        avatarEl.textContent = (resp.email || 'U')[0].toUpperCase();
+      }
+      if (tierEl) {
+        tierEl.textContent = 'Cloud sync enabled';
+      }
+      if (upgradeEl) upgradeEl.style.display = 'none';
+      if (quotaEl) {
+        chrome.runtime.sendMessage({ type: "GET_VOCAB" }, (vr) => {
+          const count = (vr.success && vr.data?.vocab?.length) || 0;
+          quotaEl.textContent = 'Vocabulary: ' + count + ' words synced';
+        });
+      }
+    } else {
+      loggedOut.style.display = 'block';
+      loggedIn.style.display = 'none';
+    }
+  });
+}
+
+function authMessage(msg, isError) {
+  const el = document.getElementById('auth-message');
+  if (el) { el.textContent = msg; el.style.color = isError ? '#ef5350' : '#4CAF50'; }
+}
+function authMessageIn(msg, isError) {
+  const el = document.getElementById('auth-message-in');
+  if (el) { el.textContent = msg; el.style.color = isError ? '#ef5350' : '#4CAF50'; }
+}
+
+function showPracticeTab() {
+  chrome.runtime.sendMessage({ type: "GET_VOCAB" }, (resp) => {
+    const btn = document.getElementById('btn-open-practice');
+    const card = btn?.closest('.card');
+    if (!btn || !card) return;
+    const count = (resp?.success && resp.data?.vocab?.length) || 0;
+    if (count === 0) {
+      btn.textContent = 'Save words first!';
+      btn.disabled = true;
+    } else {
+      btn.textContent = 'Open Practice (' + count + ' words)';
+      btn.disabled = false;
+    }
+  });
+  chrome.runtime.sendMessage({ type: "GET_AUTH_STATUS" }, (s) => {
+    const tierEl = document.getElementById('practice-tier-info');
+    if (!tierEl) return;
+    if (s.success && s.loggedIn) {
+      tierEl.textContent = 'AI quizzes powered by Groq';
+      tierEl.style.color = '#4CAF50';
+    } else {
+      tierEl.textContent = 'Sign in to sync your progress across devices';
+      tierEl.style.color = '#888';
+    }
+  });
 }
 
 function loadVocab() {
@@ -193,15 +392,20 @@ function loadVocab() {
       list.innerHTML = '<div class="vocab-empty">No words saved yet.<br>Click a subtitle word, then "Save to Vocab".</div>';
       return;
     }
-    list.innerHTML = resp.data.vocab.sort((a, b) => b.added - a.added).map(v => {
-      const d = new Date(v.added);
-      const dateStr = d.toLocaleDateString();
-      return `<div class="vocab-item"><span><span class="vocab-word">${escapeHtml(v.word)}</span> <span class="vocab-date">${dateStr}</span></span><span class="vocab-remove" data-word="${escapeHtml(v.word)}">✕</span></div>`;
-    }).join('');
-    list.querySelectorAll('.vocab-remove').forEach(el => {
-      el.addEventListener('click', () => {
-        const word = el.dataset.word;
-        chrome.runtime.sendMessage({ type: "REMOVE_VOCAB", payload: { word } }, () => loadVocab());
+    chrome.runtime.sendMessage({ type: "GET_AUTH_STATUS" }, (s) => {
+      const tier = s.success && s.loggedIn ? (s.tier || 'free') : 'free';
+      const limit = tier === 'free' ? resp.data.vocab.length + ' / 20' : resp.data.vocab.length + ' (unlimited)';
+      list.innerHTML = '<div style="font-size:11px;color:#666;margin-bottom:8px">' + limit + ' words saved</div>' +
+        resp.data.vocab.sort((a, b) => b.added - a.added).map(v => {
+          const d = new Date(v.added);
+          const dateStr = d.toLocaleDateString();
+          return `<div class="vocab-item"><span><span class="vocab-word">${escapeHtml(v.word)}</span> <span class="vocab-date">${dateStr}</span></span><span class="vocab-remove" data-word="${escapeHtml(v.word)}">✕</span></div>`;
+        }).join('');
+      list.querySelectorAll('.vocab-remove').forEach(el => {
+        el.addEventListener('click', () => {
+          const word = el.dataset.word;
+          chrome.runtime.sendMessage({ type: "REMOVE_VOCAB", payload: { word } }, () => loadVocab());
+        });
       });
     });
   });
@@ -211,7 +415,7 @@ function loadVocab() {
   try {
     const verEl = document.getElementById('version');
     if (verEl) verEl.textContent = 'v' + (chrome.runtime.getManifest().version || '1.0.0');
-  } catch (e) { logError("version", e); }
+  } catch (e) { Err("INIT_VERSION_FAILED", e?.message || "Version display error", "popup.initPopup"); }
 
   // Tab switching
   document.querySelectorAll('.tab').forEach(tab => {
@@ -231,7 +435,9 @@ function loadVocab() {
         showToast(on ? "AraSub enabled" : "AraSub disabled");
         chrome.tabs.query({ url: "*://www.youtube.com/*" }, (tabs) => {
           for (const tab of tabs) {
-            chrome.tabs.sendMessage(tab.id, { type: "STYLE_CHANGED" }).catch(() => {});
+            chrome.tabs.sendMessage(tab.id, { type: "STYLE_CHANGED" }).catch((e) => {
+              Err("TOGGLE_NOTIFY_FAILED", e?.message || "Could not toggle", "popup.initPopup.toggle");
+            });
           }
         });
       });
@@ -255,7 +461,9 @@ function loadVocab() {
           const srcLang = r.sourceLanguage || "en";
           chrome.tabs.query({ url: "*://www.youtube.com/*" }, (tabs) => {
             for (const tab of tabs) {
-              chrome.tabs.sendMessage(tab.id, { type: "LANG_CHANGED", lang: langSelect.value, sourceLang: srcLang }).catch(() => {});
+              chrome.tabs.sendMessage(tab.id, { type: "LANG_CHANGED", lang: langSelect.value, sourceLang: srcLang }).catch((e) => {
+                Err("LANG_NOTIFY_FAILED", e?.message || "Could not notify language change", "popup.initPopup.langChange");
+              });
             }
           });
         });
@@ -276,7 +484,9 @@ function loadVocab() {
           chrome.storage.sync.set({ targetLanguage: select.value });
           chrome.tabs.query({ url: "*://www.youtube.com/*" }, (tabs) => {
             for (const tab of tabs) {
-              chrome.tabs.sendMessage(tab.id, { type: "LANG_CHANGED", lang: select.value, sourceLang: sourceLang }).catch(() => {});
+              chrome.tabs.sendMessage(tab.id, { type: "LANG_CHANGED", lang: select.value, sourceLang: sourceLang }).catch((e) => {
+                Err("LANG_RESTRICT_NOTIFY_FAILED", e?.message, "popup.applyLangRestriction");
+              });
             }
           });
         }
@@ -287,15 +497,29 @@ function loadVocab() {
     }
   }
 
-  // Groq API key
-  const groqKey = document.getElementById('groq-key');
-  const saveGroqBtn = document.getElementById('save-groq-key');
-  if (groqKey && saveGroqBtn) {
-    chrome.storage.sync.get("groqApiKey", (r) => {
-      if (r.groqApiKey) groqKey.value = r.groqApiKey;
+  // AI Features status
+  const groqStatus = document.getElementById('groq-status-card');
+  if (groqStatus) {
+    groqStatus.innerHTML = '<h2>AI Features</h2><p style="font-size:12px;color:#4CAF50;margin-bottom:4px">✓ AI explanations and training active</p><p style="font-size:11px;color:#888">Powered by Groq AI</p>';
+    groqStatus.style.display = 'block';
+  }
+
+  // Auth buttons
+  document.getElementById('btn-login')?.addEventListener('click', handleEmailSignIn);
+  document.getElementById('btn-signup')?.addEventListener('click', handleEmailSignUp);
+  document.getElementById('btn-google-signin')?.addEventListener('click', handleGoogleSignIn);
+  document.getElementById('btn-logout')?.addEventListener('click', () => {
+    chrome.runtime.sendMessage({ type: "LOGOUT" }, () => {
+      authMessageIn('Signed out');
+      refreshAccount();
     });
-    saveGroqBtn.addEventListener('click', () => {
-      chrome.storage.sync.set({ groqApiKey: groqKey.value }, () => showToast("✓ Saved"));
+  });
+
+  // Open Practice button
+  const openPracticeBtn = document.getElementById('btn-open-practice');
+  if (openPracticeBtn) {
+    openPracticeBtn.addEventListener('click', () => {
+      chrome.tabs.create({ url: chrome.runtime.getURL('src/training/training.html') });
     });
   }
 
@@ -346,10 +570,12 @@ function loadVocab() {
         } else {
           ankiStatus.textContent = "Failed. Is Anki running with Anki-Connect plugin?";
           ankiStatus.classList.add("error");
+          Err("ANKI_EXPORT_FAILED", "All cards failed. Is Anki running?", "popup.ankiExport");
         }
       } catch (e) {
         ankiStatus.textContent = "Error: " + (e.message || "Could not connect to Anki");
         ankiStatus.classList.add("error");
+        Err("ANKI_CONNECT_FAILED", e.message || "Could not connect to Anki", "popup.ankiExport");
       }
     });
   }
@@ -515,9 +741,9 @@ function loadVocab() {
           chrome.tabs.create({ url: 'https://www.youtube.com' });
         });
         document.getElementById('btn-download')?.addEventListener('click', handleDownload);
-      } catch (e) { logError("init-storage", e); }
+      } catch (e) { Err("INIT_RENDER_FAILED", e?.message || "Status render error", "popup.initPopup.renderContent"); }
     });
-  } catch (e) { logError("storage-get", e); }
+  } catch (e) { Err("INIT_STORAGE_FAILED", e?.message || "Storage access error", "popup.initPopup"); }
 })();
 chrome.storage.onChanged.addListener((changes, area) => {
   try {
@@ -536,5 +762,5 @@ chrome.storage.onChanged.addListener((changes, area) => {
         }
       }
     }
-  } catch (e) { logError("onChanged", e); }
+  } catch (e) { Err("STORAGE_CHANGE_FAILED", e?.message || "Storage change handler error", "popup.onChanged"); }
 });

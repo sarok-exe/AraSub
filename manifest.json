@@ -1,9 +1,9 @@
 {
    "action": {
       "default_icon": {
-         "128": "assets/icons/icon-128.png",
-         "16": "assets/icons/icon-16.png",
-         "48": "assets/icons/icon-48.png"
+         "128": "assets/icons/logo-128.png",
+         "16": "assets/icons/logo-16.png",
+         "48": "assets/icons/logo-48.png"
       },
       "default_popup": "src/popup/popup.html"
    },
@@ -17,11 +17,12 @@
       "run_at": "document_start"
    } ],
    "description": "Bilingual subtitles for YouTube. Learn any language with translated subtitles, AI explanations, and Anki export.",
-   "host_permissions": [ "https://www.youtube.com/*", "https://translate.googleapis.com/*", "https://api.mymemory.translated.net/*", "https://lingva.ml/*", "https://api.dictionaryapi.dev/*", "https://youtubetranscript.com/*", "http://127.0.0.1/*" ],
+   "host_permissions": [ "https://www.youtube.com/*", "https://translate.googleapis.com/*", "https://api.mymemory.translated.net/*", "https://api.dictionaryapi.dev/*", "https://en.wiktionary.org/*", "https://youtubetranscript.com/*", "https://api.groq.com/*", "https://identitytoolkit.googleapis.com/*", "https://securetoken.googleapis.com/*", "https://apis.google.com/*", "https://arasub.pages.dev/*" ],
+   "content_security_policy": { "extension_pages": "script-src 'self'; object-src 'self'" },
    "icons": {
-      "128": "assets/icons/icon-128.png",
-      "16": "assets/icons/icon-16.png",
-      "48": "assets/icons/icon-48.png"
+      "128": "assets/icons/logo-128.png",
+      "16": "assets/icons/logo-16.png",
+      "48": "assets/icons/logo-48.png"
    },
    "manifest_version": 3,
    "name": "AraSub — Bilingual Subtitles",
@@ -29,6 +30,6 @@
    "version": "1.2.0",
    "web_accessible_resources": [ {
       "matches": [ "https://www.youtube.com/*" ],
-      "resources": [ "src/content/content-main.js" ]
+      "resources": [ "src/content/content-main.js", "src/training/training.html" ]
    } ]
 }
