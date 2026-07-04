@@ -1,0 +1,1326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AraSub Training Center</title>
+  <style>
+    /* Playful Duolingo-style variables & Reset */
+    :root {
+      --bg-dark: #0f0f0f;
+      --bg-card: #1a1a1a;
+      --bg-card-hover: #262626;
+      --text-main: #f0f0f0;
+      --text-muted: #aaaaaa;
+      --color-primary: #1a73e8;
+      --color-primary-hover: #1557b0;
+      --color-correct: #4CAF50;
+      --color-correct-glow: rgba(76, 175, 80, 0.2);
+      --color-wrong: #ef5350;
+      --color-wrong-glow: rgba(239, 83, 80, 0.2);
+      --color-xp: #FFD700;
+      --color-xp-glow: rgba(255, 215, 0, 0.2);
+      --color-streak: #FF6B35;
+      --color-streak-glow: rgba(255, 107, 53, 0.2);
+      --border-radius: 16px;
+      --transition-speed: 0.2s;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow-x: hidden;
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+    }
+
+    /* Centered Mobile-first Layout */
+    .app-container {
+      width: 100%;
+      max-width: 600px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    /* Header Panel */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 16px;
+      border-bottom: 2px solid #222;
+      margin-bottom: 20px;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .back-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-main);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px;
+      border-radius: 50%;
+      transition: background var(--transition-speed);
+    }
+
+    .back-btn:hover {
+      background: var(--bg-card);
+    }
+
+    .stat-badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      background: var(--bg-card);
+      border: 1.5px solid #2d2d2d;
+      transition: transform 0.2s;
+    }
+    .stat-badge:hover {
+      transform: scale(1.05);
+    }
+
+    .stat-badge.xp-badge {
+      color: var(--color-xp);
+      border-color: var(--color-xp);
+    }
+    .stat-badge.hearts-badge {
+      color: var(--color-wrong);
+      border-color: var(--color-wrong);
+    }
+    .stat-badge.streak-badge {
+      color: var(--color-streak);
+      border-color: var(--color-streak);
+    }
+
+    /* Screens Container */
+    .screen {
+      display: none;
+      flex-direction: column;
+      animation: fadeIn 0.3s ease-out forwards;
+    }
+
+    .screen.active {
+      display: flex;
+    }
+
+    /* Screen Elements */
+    .title {
+      font-size: 1.6rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .subtitle {
+      font-size: 0.95rem;
+      color: var(--text-muted);
+      margin-bottom: 24px;
+    }
+
+    /* Word Grid View */
+    .word-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+      gap: 16px;
+      margin-bottom: 40px;
+    }
+
+    .word-card {
+      background: var(--bg-card);
+      border: 2px solid #2d2d2d;
+      border-radius: var(--border-radius);
+      padding: 16px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 110px;
+      transition: all var(--transition-speed);
+      position: relative;
+    }
+
+    .word-card:hover {
+      transform: translateY(-4px);
+      background-color: var(--bg-card-hover);
+      border-color: #444;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+    }
+
+    .word-card.mastered {
+      border: 2px solid var(--color-xp);
+      box-shadow: 0 0 10px rgba(255, 215, 0, 0.15);
+    }
+
+    .word-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+      word-break: break-word;
+    }
+
+    .word-meta {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: auto;
+    }
+
+    .mastery-container {
+      width: 100%;
+      height: 6px;
+      background: #333;
+      border-radius: 99px;
+      margin-top: 10px;
+      overflow: hidden;
+    }
+
+    .mastery-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #1a73e8, #4CAF50);
+      border-radius: 99px;
+      width: 0%;
+      transition: width 0.3s ease;
+    }
+    .word-card.mastered .mastery-fill {
+      background: linear-gradient(90deg, #FF9800, #FFD700);
+    }
+
+    /* Empty State */
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 40px 20px;
+      background: var(--bg-card);
+      border: 2px dashed #333;
+      border-radius: var(--border-radius);
+      margin-top: 20px;
+    }
+
+    .empty-icon {
+      font-size: 3rem;
+      margin-bottom: 12px;
+    }
+
+    /* Quiz View */
+    .quiz-card {
+      background: var(--bg-card);
+      border: 2px solid #2d2d2d;
+      border-radius: var(--border-radius);
+      padding: 24px;
+      margin-bottom: 20px;
+      position: relative;
+    }
+
+    .quiz-word-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .quiz-vocab-word {
+      font-size: 2rem;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      color: var(--color-xp);
+    }
+
+    .pronounce-btn {
+      background: var(--bg-dark);
+      border: 2px solid #333;
+      color: white;
+      font-size: 1.1rem;
+      padding: 8px 12px;
+      border-radius: 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s;
+    }
+
+    .pronounce-btn:hover {
+      background: #252525;
+      transform: scale(1.05);
+    }
+
+    .quiz-meaning {
+      font-size: 1.1rem;
+      color: var(--text-main);
+      opacity: 0.95;
+      margin-bottom: 16px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid #2d2d2d;
+    }
+
+    .quiz-prompt-text {
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 16px;
+    }
+
+    .options-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .option-card {
+      background: var(--bg-dark);
+      border: 2px solid #2d2d2d;
+      border-radius: var(--border-radius);
+      padding: 16px;
+      cursor: pointer;
+      font-size: 1rem;
+      line-height: 1.5;
+      font-weight: 500;
+      transition: all 0.2s;
+      position: relative;
+    }
+
+    .option-card:hover:not(.locked) {
+      border-color: #555;
+      background-color: #161616;
+      transform: translateY(-2px);
+    }
+
+    /* Option Selection States */
+    .option-card.correct {
+      border-color: var(--color-correct) !important;
+      background-color: var(--color-correct-glow) !important;
+      color: #fff;
+    }
+
+    .option-card.wrong {
+      border-color: var(--color-wrong) !important;
+      background-color: var(--color-wrong-glow) !important;
+      color: #fff;
+    }
+
+    /* Interactive animations */
+    .option-card.correct-pulse {
+      animation: pulseGreen 0.6s ease;
+    }
+
+    .option-card.wrong-shake {
+      animation: shake 0.4s ease;
+    }
+
+    /* Progress bar in Quiz Screen */
+    .quiz-progress-section {
+      margin-bottom: 20px;
+    }
+
+    .quiz-progress-text {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .quiz-progress-bar {
+      width: 100%;
+      height: 10px;
+      background: #2d2d2d;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .quiz-progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #FF6B35, #FFD700);
+      border-radius: 99px;
+      width: 0%;
+      transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    /* Feedback Box */
+    .feedback-box {
+      background: #1e1e1e;
+      border-left: 4px solid #333;
+      border-radius: 8px;
+      padding: 16px;
+      margin-top: 16px;
+      display: none;
+      animation: fadeIn var(--transition-speed) ease;
+    }
+
+    .feedback-box.correct {
+      border-color: var(--color-correct);
+      background: rgba(76, 175, 80, 0.05);
+    }
+
+    .feedback-box.wrong {
+      border-color: var(--color-wrong);
+      background: rgba(239, 83, 80, 0.05);
+    }
+
+    .feedback-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .feedback-body {
+      font-size: 0.95rem;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    .feedback-note {
+      margin-top: 8px;
+      font-size: 0.85rem;
+      font-style: italic;
+      color: #888;
+    }
+
+    /* Loading Area */
+    .loading-pane {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 60px 20px;
+    }
+
+    .spinner {
+      width: 48px;
+      height: 48px;
+      border: 4px solid rgba(255, 255, 255, 0.1);
+      border-top-color: var(--color-primary);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin-bottom: 16px;
+    }
+
+    /* Action triggers */
+    .btn {
+      width: 100%;
+      background: var(--color-primary);
+      color: white;
+      border: none;
+      padding: 14px 20px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      border-radius: var(--border-radius);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all 0.2s;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--color-primary-hover);
+      transform: translateY(-2px);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      background: transparent;
+      border: 1.5px solid #333;
+      color: var(--text-main);
+      margin-top: 10px;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: #1e1e1e;
+      border-color: #555;
+    }
+
+    /* Confetti implementation */
+    .confetti-container {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 9999;
+      overflow: hidden;
+    }
+
+    .confetti-particle {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      background: var(--color-xp);
+      opacity: 0.9;
+      border-radius: 2px;
+      animation: confettiFall 2.5s ease-out forwards;
+    }
+
+    /* Fire Glow Pulse */
+    @keyframes fireGlow {
+      0% { box-shadow: 0 0 4px var(--color-streak); }
+      50% { box-shadow: 0 0 16px var(--color-streak); }
+      100% { box-shadow: 0 0 4px var(--color-streak); }
+    }
+    .fire-glowing {
+      animation: fireGlow 1.5s infinite;
+      border-color: var(--color-streak) !important;
+    }
+
+    /* Level Up Celebration Dialog */
+    .level-up-dialog {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.9);
+      background: #1c1c1c;
+      border: 3px solid var(--color-xp);
+      border-radius: 24px;
+      padding: 32px;
+      z-index: 10000;
+      width: 90%;
+      max-width: 400px;
+      text-align: center;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+      display: none;
+      opacity: 0;
+      transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    .level-up-dialog.active {
+      display: block;
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    .level-up-icon {
+      font-size: 4rem;
+      margin-bottom: 12px;
+      animation: pulseGreen 1s ease infinite alternate;
+    }
+
+    .level-up-text {
+      color: var(--color-xp);
+      font-weight: 850;
+      font-size: 1.8rem;
+      margin-bottom: 8px;
+    }
+
+    /* Other standard CSS animations */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes spin {
+      100% { transform: rotate(360deg); }
+    }
+
+    @keyframes pulseGreen {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.06); box-shadow: 0 0 15px var(--color-correct-glow); }
+      100% { transform: scale(1); }
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-8px); }
+      40%, 80% { transform: translateX(8px); }
+    }
+
+    @keyframes confettiFall {
+      0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+    }
+
+  </style>
+</head>
+<body>
+
+  <!-- Confetti Canvas Anchor -->
+  <div class="confetti-container" id="confettiContainer"></div>
+
+  <!-- Main Stage -->
+  <div class="app-container">
+
+    <!-- Top Dashboard Navigation -->
+    <div class="header">
+      <div class="header-left">
+        <button class="back-btn" id="headerBackBtn" title="Close this page">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+        </button>
+        <h2 style="font-size: 1.15rem; font-weight:800; letter-spacing: -0.3px;">AraSub Practice</h2>
+      </div>
+      <div style="display: flex; gap: 8px;">
+        <div class="stat-badge xp-badge" id="xpCounter" title="Experience Points">
+          <span>⭐</span> <span id="xpVal">0</span>
+        </div>
+        <div class="stat-badge hearts-badge" id="heartsCounter" title="Hearts Remaining">
+          <span>❤️</span> <span id="heartsVal">5</span>
+        </div>
+        <div class="stat-badge streak-badge" id="streakCounter" title="Combo Streak">
+          <span>🔥</span> <span id="streakVal">0</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- MAIN VIEWS -->
+
+    <!-- SCREEN 1: Words list grid -->
+    <div class="screen active" id="screenWords">
+      <div class="title">
+        <span id="transChooseWord">Choose a word to practice</span>
+      </div>
+      <div class="subtitle" id="transSubtitle">Master your vocabulary with AI generated sentences</div>
+
+      <div class="word-grid" id="vocabGrid">
+        <!-- Structured via Javascript -->
+      </div>
+
+      <div class="empty-state" id="emptyState" style="display: none;">
+        <div class="empty-icon">📺</div>
+        <h4 style="font-size: 1.2rem; font-weight: 700; margin-bottom: 4px;" id="transNoWords">No saved words found!</h4>
+        <p style="font-size: 0.9rem; color: var(--text-muted);" id="transNoWordsHint">Watch YouTube with bilingual subtitles to save words.</p>
+      </div>
+    </div>
+
+    <!-- SCREEN 2: Practice Quiz screen -->
+    <div class="screen" id="screenQuiz">
+      <div class="quiz-progress-section">
+        <div class="quiz-progress-text">
+          <span id="transLevelOf">Level</span>
+          <span id="progressBarProgress">0/5</span>
+        </div>
+        <div class="quiz-progress-bar">
+          <div class="quiz-progress-fill" id="quizProgressBarFill"></div>
+        </div>
+      </div>
+
+      <div class="quiz-card">
+        <div class="quiz-word-row">
+          <div class="quiz-vocab-word" id="quizVocabWord">ubiquitous</div>
+          <button class="pronounce-btn" id="pronounceBtn" title="Speak pronunciation">
+            🔊
+          </button>
+        </div>
+        <div class="quiz-meaning" id="quizMeaning">Present everywhere</div>
+        <div class="quiz-prompt-text" id="transQuizPrompt">Which sentence uses the word correctly?</div>
+
+        <!-- Waiting/Loading State -->
+        <div class="loading-pane" id="quizLoadingPane" style="display: none;">
+          <div class="spinner"></div>
+          <p id="transLoading" style="color: var(--text-muted); font-size: 0.95rem;">Loading AI-generated quiz...</p>
+        </div>
+
+        <!-- Option Cards -->
+        <div class="options-list" id="quizOptionsList">
+          <!-- Filled dynamically -->
+        </div>
+
+        <!-- Dynamic feedback alert -->
+        <div class="feedback-box" id="quizFeedbackBox">
+          <div class="feedback-title" id="feedbackTitle">Correct!</div>
+          <div class="feedback-body" id="feedbackBody">Excellent sentence structure mapping.</div>
+          <div class="feedback-note" id="feedbackNote"></div>
+        </div>
+      </div>
+
+      <button class="btn" id="quizConfirmBtn" disabled>
+        <span id="transNextWord">Continue</span>
+      </button>
+
+      <button class="btn btn-secondary" id="quizBackToWordsBtn">
+        <span id="transBackToWords">Back to Words</span>
+      </button>
+    </div>
+
+  </div>
+
+  <!-- Level up Banner -->
+  <div class="level-up-dialog" id="levelUpDialog">
+    <div class="level-up-icon">🏆</div>
+    <div class="level-up-text" id="levelUpTitle">Level Up!</div>
+    <div style="font-size: 1.155rem; font-weight:600; margin-bottom: 20px; color:#ddd;" id="levelUpMsg">You promoted diligence to Level 2!</div>
+    <div style="font-size: 0.9rem; color: #888; margin-bottom: 24px;" id="transLevelBonusText">+20 XP Level Up Bonus</div>
+    <button class="btn" id="levelUpCloseBtn">Awesome!</button>
+  </div>
+
+  <!-- FULL JAVASCRIPT GAME RUNTIME -->
+  <script>
+    // Translation dictionary for 14 languages requested
+    const LANG_MESSAGES = {
+      en: {
+        chooseWord: "Choose a word to practice",
+        noWords: "No saved words found!",
+        noWordsHint: "Watch YouTube with bilingual subtitles to save words.",
+        quizPrompt: "Which sentence uses the word correctly?",
+        loading: "Loading AI-generated quiz...",
+        backToWords: "Back to Words",
+        nextWord: "Continue",
+        correct: "Correct!",
+        streakBonus: "Streak Bonus!",
+        wrong: "Incorrect",
+        noHearts: "Out of Hearts! Game Over.",
+        levelUp: "Level Up!",
+        mastered: "Mastered!",
+        levelOf: "Level",
+        of: "of",
+        levelXpBonus: "Level Up Bonus",
+        error: "Error generating quiz. Please retry.",
+        hearts: "Hearts",
+        xp: "XP",
+        streak: "Streak"
+      },
+      ar: {
+        chooseWord: "اختر كلمة للتمرّن عليها",
+        noWords: "لم يتم العثور على كلمات محفوظة!",
+        noWordsHint: "شاهد يوتيوب مع AraSub لحفظ المفردات الجديدة.",
+        quizPrompt: "أيّ جملة تستخدم الكلمة بشكل صحيح؟",
+        loading: "جاري تحميل التدريب بالذكاء الاصطناعي...",
+        backToWords: "العودة إلى الكلمات",
+        nextWord: "متابعة",
+        correct: "صحيح!",
+        streakBonus: "مكافأة السلسلة المتتالية!",
+        wrong: "إجابة خاطئة",
+        noHearts: "نفدت القلوب! انتهت اللعبة.",
+        levelUp: "ارتفع المستوى!",
+        mastered: "مُتقنة تم الإتقان!",
+        levelOf: "المستوى",
+        of: "من",
+        levelXpBonus: "مكافأة ترقية المستوى",
+        error: "عذراً، حدث خطأ في إنشاء السؤال. أعد المحاولة.",
+        hearts: "القلوب",
+        xp: "النقاط",
+        streak: "السلسلة"
+      },
+      // Placeholders utilizing English for other languages as requested (the user will translate)
+      de: { chooseWord: "Choose a word to practice", noWords: "No saved words found!", noWordsHint: "Watch YouTube with bilingual subtitles to save words.", quizPrompt: "Which sentence uses the word correctly?", loading: "Loading AI-generated quiz...", backToWords: "Back to Words", nextWord: "Continue", correct: "Correct!", streakBonus: "Streak Bonus!", wrong: "Incorrect", noHearts: "Out of Hearts! Game Over.", levelUp: "Level Up!", mastered: "Mastered!", levelOf: "Level", of: "of", levelXpBonus: "Level Up Bonus", error: "Error generating quiz. Please retry.", hearts: "Hearts", xp: "XP", streak: "Streak" },
+      es: { chooseWord: "Choose a word to practice", noWords: "No saved words found!", noWordsHint: "Watch YouTube with bilingual subtitles to save words.", quizPrompt: "Which sentence uses the word correctly?", loading: "Loading AI-generated quiz...", backToWords: "Back to Words", nextWord: "Continue", correct: "Correct!", streakBonus: "Streak Bonus!", wrong: "Incorrect", noHearts: "Out of Hearts! Game Over.", levelUp: "Level Up!", mastered: "Mastered!", levelOf: "Level", of: "of", levelXpBonus: "Level Up Bonus", error: "Error generating quiz. Please retry.", hearts: "Hearts", xp: "XP", streak: "Streak" },
+      fr: { chooseWord: "Choose a word to practice", noWords: "No saved words found!", noWordsHint: "Watch YouTube with bilingual subtitles to save words.", quizPrompt: "Which sentence uses the word correctly?", loading: "Loading AI-generated quiz...", backToWords: "Back to Words", nextWord: "Continue", correct: "Correct!", streakBonus: "Streak Bonus!", wrong: "Incorrect", noHearts: "Out of Hearts! Game Over.", levelUp: "Level Up!", mastered: "Mastered!", levelOf: "Level", of: "of", levelXpBonus: "Level Up Bonus", error: "Error generating quiz. Please retry.", hearts: "Hearts", xp: "XP", streak: "Streak" },
+      hi: { chooseWord: "Choose a word to practice", noWords: "No saved words found!", noWordsHint: "Watch YouTube with bilingual subtitles to save words.", quizPrompt: "Which sentence uses the word correctly?", loading: "Loading AI-generated quiz...", backToWords: "Back to Words", nextWord: "Continue", correct: "Correct!", streakBonus: "Streak Bonus!", wrong: "Incorrect", noHearts: "Out of Hearts! Game Over.", levelUp: "Level Up!", mastered: "Mastered!", levelOf: "Level", of: "of", levelXpBonus: "Level Up Bonus", error: "Error generating quiz. Please retry.", hearts: "Hearts", xp: "XP", streak: "Streak" },
+      id: { chooseWord: "Choose a word to practice", noWords: "No saved words found!", noWordsHint: "Watch YouTube with bilingual subtitles to save words.", quizPrompt: "Which sentence uses the word correctly?", loading: "Loading AI-generated quiz...", backToWords: "Back to Words", nextWord: "Continue", correct: "Correct!", streakBonus: "Streak Bonus!", wrong: "Incorrect", noHearts: "Out of Hearts! Game Over.", levelUp: "Level Up!", mastered: "Mastered!", levelOf: "Level", of: "of", levelXpBonus: "Level Up Bonus", error: "Error generating quiz. Please retry.", hearts: "Hearts", xp: "XP", streak: "Streak" },
+      ja: { chooseWord: "Choose a word to practice", noWords: "No saved words found!", noWordsHint: "Watch YouTube with bilingual subtitles to save words.", quizPrompt: "Which sentence uses the word correctly?", loading: "Loading AI-generated quiz...", backToWords: "Back to Words", nextWord: "Continue", correct: "Correct!", streakBonus: "Streak Bonus!", wrong: "Incorrect", noHearts: "Out of Hearts! Game Over.", levelUp: "Level Up!", mastered: "Mastered!", levelOf: "Level", of: "of", levelXpBonus: "Level Up Bonus", error: "Error generating quiz. Please retry.", hearts: "Hearts", xp: "XP", streak: "Streak" },
+      ko: { chooseWord: "Choose a word to practice", noWords: "No saved words found!", noWordsHint: "Watch YouTube with bilingual subtitles to save words.", quizPrompt: "Which sentence uses the word correctly?", loading: "Loading AI-generated quiz...", backToWords: "Back to Words", nextWord: "Continue", correct: "Correct!", streakBonus: "Streak Bonus!", wrong: "Incorrect", noHearts: "Out of Hearts! Game Over.", levelUp: "Level Up!", mastered: "Mastered!", levelOf: "Level", of: "of", levelXpBonus: "Level Up Bonus", error: "Error generating quiz. Please retry.", hearts: "Hearts", xp: "XP", streak: "Streak" },
+      pt: { chooseWord: "Choose a word to practice", noWords: "No saved words found!", noWordsHint: "Watch YouTube with bilingual subtitles to save words.", quizPrompt: "Which sentence uses the word correctly?", loading: "Loading AI-generated quiz...", backToWords: "Back to Words", nextWord: "Continue", correct: "Correct!", streakBonus: "Streak Bonus!", wrong: "Incorrect", noHearts: "Out of Hearts! Game Over.", levelUp: "Level Up!", mastered: "Mastered!", levelOf: "Level", of: "of", levelXpBonus: "Level Up Bonus", error: "Error generating quiz. Please retry.", hearts: "Hearts", xp: "XP", streak: "Streak" },
+      ru: { chooseWord: "Choose a word to practice", noWords: "No saved words found!", noWordsHint: "Watch YouTube with bilingual subtitles to save words.", quizPrompt: "Which sentence uses the word correctly?", loading: "Loading AI-generated quiz...", backToWords: "Back to Words", nextWord: "Continue", correct: "Correct!", streakBonus: "Streak Bonus!", wrong: "Incorrect", noHearts: "Out of Hearts! Game Over.", levelUp: "Level Up!", mastered: "Mastered!", levelOf: "Level", of: "of", levelXpBonus: "Level Up Bonus", error: "Error generating quiz. Please retry.", hearts: "Hearts", xp: "XP", streak: "Streak" },
+      tr: { chooseWord: "Choose a word to practice", noWords: "No saved words found!", noWordsHint: "Watch YouTube with bilingual subtitles to save words.", quizPrompt: "Which sentence uses the word correctly?", loading: "Loading AI-generated quiz...", backToWords: "Back to Words", nextWord: "Continue", correct: "Correct!", streakBonus: "Streak Bonus!", wrong: "Incorrect", noHearts: "Out of Hearts! Game Over.", levelUp: "Level Up!", mastered: "Mastered!", levelOf: "Level", of: "of", levelXpBonus: "Level Up Bonus", error: "Error generating quiz. Please retry.", hearts: "Hearts", xp: "XP", streak: "Streak" },
+      vi: { chooseWord: "Choose a word to practice", noWords: "No saved words found!", noWordsHint: "Watch YouTube with bilingual subtitles to save words.", quizPrompt: "Which sentence uses the word correctly?", loading: "Loading AI-generated quiz...", backToWords: "Back to Words", nextWord: "Continue", correct: "Correct!", streakBonus: "Streak Bonus!", wrong: "Incorrect", noHearts: "Out of Hearts! Game Over.", levelUp: "Level Up!", mastered: "Mastered!", levelOf: "Level", of: "of", levelXpBonus: "Level Up Bonus", error: "Error generating quiz. Please retry.", hearts: "Hearts", xp: "XP", streak: "Streak" },
+      zh: { chooseWord: "Choose a word to practice", noWords: "No saved words found!", noWordsHint: "Watch YouTube with bilingual subtitles to save words.", quizPrompt: "Which sentence uses the word correctly?", loading: "Loading AI-generated quiz...", backToWords: "Back to Words", nextWord: "Continue", correct: "Correct!", streakBonus: "Streak Bonus!", wrong: "Incorrect", noHearts: "Out of Hearts! Game Over.", levelUp: "Level Up!", mastered: "Mastered!", levelOf: "Level", of: "of", levelXpBonus: "Level Up Bonus", error: "Error generating quiz. Please retry.", hearts: "Hearts", xp: "XP", streak: "Streak" }
+    };
+
+    // Extension storage mapping & polite environment triggers
+    const isExtension = typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local;
+
+    // Game state tracking values
+    let vocab = [
+      { word: "ubiquitous", added: Date.now() },
+      { word: "diligent", added: Date.now() },
+      { word: "ephemeral", added: Date.now() },
+      { word: "pristine", added: Date.now() },
+      { word: "adversity", added: Date.now() }
+    ];
+
+    let state = {
+      xp: 0,
+      hearts: 5,
+      streak: 0,
+      words: {} // Schema: { [word]: { correct: 0, wrong: 0, level: 1 } }
+    };
+
+    let targetLanguage = 'en';
+    let audioCtx = null;
+    let fallbackSpeechVoice = null;
+    let selectedWord = null;
+    let currentQuiz = null;
+    let selectedOptionIdx = null;
+
+    // HTML elements references
+    const screenWords = document.getElementById('screenWords');
+    const screenQuiz = document.getElementById('screenQuiz');
+    const vocabGrid = document.getElementById('vocabGrid');
+    const emptyState = document.getElementById('emptyState');
+    const xpVal = document.getElementById('xpVal');
+    const heartsVal = document.getElementById('heartsVal');
+    const streakVal = document.getElementById('streakVal');
+
+    const quizVocabWord = document.getElementById('quizVocabWord');
+    const quizMeaning = document.getElementById('quizMeaning');
+    const quizOptionsList = document.getElementById('quizOptionsList');
+    const quizLoadingPane = document.getElementById('quizLoadingPane');
+    const quizFeedbackBox = document.getElementById('quizFeedbackBox');
+    const quizConfirmBtn = document.getElementById('quizConfirmBtn');
+    const quizProgressBarFill = document.getElementById('quizProgressBarFill');
+    const progressBarProgress = document.getElementById('progressBarProgress');
+
+    const levelUpDialog = document.getElementById('levelUpDialog');
+    const levelUpMsg = document.getElementById('levelUpMsg');
+
+    // Init Audios
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+    }
+
+    // Play precise synthesis audio tones
+    function playTone(freqs, type, duration) {
+      try {
+        initAudio();
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        let now = audioCtx.currentTime;
+        freqs.forEach((freq, idx) => {
+          let osc = audioCtx.createOscillator();
+          let gainNode = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now + idx * (duration / freqs.length));
+          gainNode.gain.setValueAtTime(0.15, now + idx * (duration / freqs.length));
+          gainNode.gain.exponentialRampToValueAtTime(0.001, now + (idx + 1) * (duration / freqs.length) - 0.01);
+          osc.connect(gainNode);
+          gainNode.connect(audioCtx.destination);
+          osc.start(now + idx * (duration / freqs.length));
+          osc.stop(now + (idx + 1) * (duration / freqs.length));
+        });
+      } catch (err) {
+        console.warn("Audio Context blocked:", err);
+      }
+    }
+
+    // Sound FX actions
+    function playSoundCorrect() {
+      playTone([523, 659, 784], 'sine', 0.3);
+    }
+
+    function playSoundWrong() {
+      playTone([300, 150], 'sawtooth', 0.3);
+    }
+
+    function playSoundLevelUp() {
+      playTone([523, 587, 659, 784, 1046], 'sine', 0.4);
+    }
+
+    // Translate the complete page elements
+    function translateEntireUI() {
+      const msgs = LANG_MESSAGES[targetLanguage] || LANG_MESSAGES.en;
+
+      document.getElementById('transChooseWord').innerText = msgs.chooseWord;
+      document.getElementById('transSubtitle').innerText = msgs.noWordsHint;
+      document.getElementById('transNoWords').innerText = msgs.noWords;
+      document.getElementById('transNoWordsHint').innerText = msgs.noWordsHint;
+      document.getElementById('transQuizPrompt').innerText = msgs.quizPrompt;
+      document.getElementById('transLoading').innerText = msgs.loading;
+      document.getElementById('transBackToWords').innerText = msgs.backToWords;
+      document.getElementById('transNextWord').innerText = msgs.nextWord;
+      document.getElementById('transLevelOf').innerText = msgs.levelOf;
+      document.getElementById('levelUpTitle').innerText = msgs.levelUp;
+      document.getElementById('transLevelBonusText').innerText = "+20 " + msgs.xp + " " + msgs.levelXpBonus;
+    }
+
+    // Load state from system
+    function loadState() {
+      if (isExtension) {
+        // Load target language preference
+        chrome.storage.sync.get("targetLanguage", (res) => {
+          if (res && res.targetLanguage) {
+            targetLanguage = res.targetLanguage;
+            translateEntireUI();
+          }
+        });
+
+        // Load saved vocabulary content
+        chrome.storage.local.get("vocab", (res) => {
+          if (res && res.vocab) {
+            vocab = res.vocab;
+          }
+          renderWordGrid();
+        });
+
+        // Load game training state
+        chrome.storage.local.get("trainingState", (res) => {
+          if (res && res.trainingState) {
+            state = res.trainingState;
+            // Clean/Repair vocab states safely if missing keys
+            if (!state.words) state.words = {};
+            if (state.xp === undefined) state.xp = 0;
+            if (state.hearts === undefined) state.hearts = 5;
+            if (state.streak === undefined) state.streak = 0;
+          }
+          updateDashboardStats();
+          renderWordGrid();
+        });
+      } else {
+        // Local fallback integration
+        const localLang = localStorage.getItem("targetLanguage");
+        if (localLang) targetLanguage = localLang;
+
+        translateEntireUI();
+
+        const localVocab = localStorage.getItem("vocab");
+        if (localVocab) {
+          vocab = JSON.parse(localVocab);
+        } else {
+          // pre-save default vocabulary
+          localStorage.setItem("vocab", JSON.stringify(vocab));
+        }
+
+        const localState = localStorage.getItem("trainingState");
+        if (localState) {
+          state = JSON.parse(localState);
+        } else {
+          // Initialize structure inside local state
+          saveState();
+        }
+        updateDashboardStats();
+        renderWordGrid();
+      }
+    }
+
+    // Save state back to system
+    function saveState() {
+      if (isExtension) {
+        chrome.storage.local.set({ trainingState: state });
+      } else {
+        localStorage.setItem("trainingState", JSON.stringify(state));
+      }
+      updateDashboardStats();
+    }
+
+    // Update the visual stats counters inside top header
+    function updateDashboardStats() {
+      xpVal.innerText = state.xp;
+      heartsVal.innerText = state.hearts;
+      streakVal.innerText = state.streak;
+
+      // Handle fire glow active indicators for high combos
+      const streakBadge = document.getElementById('streakCounter');
+      if (state.streak >= 3) {
+        streakBadge.classList.add('fire-glowing');
+      } else {
+        streakBadge.classList.remove('fire-glowing');
+      }
+    }
+
+    // Speech TTS Synthesizer
+    function triggerPronunciation(wordText) {
+      if ('speechSynthesis' in window) {
+        const utterance = new SpeechSynthesisUtterance(wordText);
+        // Bind English voice
+        utterance.lang = "en-US";
+        window.speechSynthesis.speak(utterance);
+      }
+    }
+
+    // Render Saved Words Grid
+    function renderWordGrid() {
+      vocabGrid.innerHTML = "";
+
+      if (vocab.length === 0) {
+        emptyState.style.display = "flex";
+        vocabGrid.style.display = "none";
+        return;
+      }
+
+      emptyState.style.display = "none";
+      vocabGrid.style.display = "grid";
+
+      vocab.forEach(item => {
+        const wordInfo = state.words[item.word] || { correct: 0, wrong: 0, level: 1 };
+        const level = wordInfo.level || 1;
+        const correctCount = wordInfo.correct || 0;
+        const requiredCorrect = level * 5;
+        const progressPercent = Math.min(100, (correctCount / requiredCorrect) * 100);
+
+        const card = document.createElement('div');
+        card.className = `word-card ${level >= 5 ? 'mastered' : ''}`;
+        
+        let subText = LANG_MESSAGES[targetLanguage]?.levelOf || "Level";
+        if (level >= 5) {
+          subText = LANG_MESSAGES[targetLanguage]?.mastered || "Mastered!";
+        } else {
+          subText = `${subText} ${level}/5`;
+        }
+
+        card.innerHTML = `
+          <div class="word-title">${item.word}</div>
+          <div class="word-meta">
+            <span>${subText}</span>
+            <span>${correctCount}/${requiredCorrect}</span>
+          </div>
+          <div class="mastery-container">
+            <div class="mastery-fill" style="width: ${progressPercent}%"></div>
+          </div>
+        `;
+
+        card.addEventListener('click', () => {
+          initAudio();
+          startPracticeRound(item.word);
+        });
+
+        vocabGrid.appendChild(card);
+      });
+    }
+
+    // Start practice/training game view
+    function startPracticeRound(word) {
+      selectedWord = word;
+      selectedOptionIdx = null;
+      currentQuiz = null;
+
+      // Swap views
+      screenWords.classList.remove('active');
+      screenQuiz.classList.add('active');
+
+      // Update quiz layouts
+      quizVocabWord.innerText = word;
+      quizMeaning.innerText = "...";
+      quizLoadingPane.style.display = "flex";
+      quizOptionsList.innerHTML = "";
+      quizFeedbackBox.style.display = "none";
+      quizConfirmBtn.disabled = true;
+
+      // Handle progress bar values toward next level
+      const wordState = state.words[word] || { correct: 0, wrong: 0, level: 1 };
+      const level = wordState.level || 1;
+      const progressCount = wordState.correct || 0;
+      const goalCount = level * 5;
+
+      document.getElementById('transLevelOf').innerText = `${LANG_MESSAGES[targetLanguage]?.levelOf || 'Level'} ${level}`;
+      progressBarProgress.innerText = `${progressCount}/${goalCount}`;
+      quizProgressBarFill.style.style = "width";
+      quizProgressBarFill.style.width = `${Math.min(100, (progressCount / goalCount) * 100)}%`;
+
+      // Trigger standard AI generation message query
+      generateQuizCall(word);
+    }
+
+    // Call extension background or fetch server endpoint
+    function generateQuizCall(word) {
+      if (isExtension) {
+        chrome.runtime.sendMessage({
+          type: "GENERATE_QUIZ",
+          payload: { word, targetLang: targetLanguage }
+        }, (response) => {
+          if (chrome.runtime.lastError || !response) {
+            console.error("Extension message channel error:", chrome.runtime.lastError);
+            handleQuizError();
+            return;
+          }
+          bindQuizValues(response);
+        });
+      } else {
+        // Standard Web Preview Server Call
+        fetch("/api/generate_quiz", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ word, targetLang: targetLanguage })
+        })
+        .then(res => res.json())
+        .then(data => {
+          bindQuizValues(data);
+        })
+        .catch(err => {
+          console.error("Mock fetch server error:", err);
+          handleQuizError();
+        });
+      }
+    }
+
+    // Graceful error handler structure
+    function handleQuizError() {
+      // Create instant robust client-parsed mockup
+      const mockResult = {
+        correctSentence: `We enjoyed our journey because the view was serene and pristine.`,
+        wrongSentence1: `I will definitely try to pristine the small car with a broom.`,
+        wrongSentence2: `The pristine tree cooked a delicious cake yesterday.`,
+        meaning: targetLanguage === "ar" ? "نقي / بكر - خالي من الشوائب" : "pristine - in its original pure state",
+        usageNote: targetLanguage === "ar" ? "تُستخدم لوصف الأماكن الطبيعية البكر أو الأشياء النظيفة تماماً." : "Commonly used to describe clear nature or untouched settings."
+      };
+      bindQuizValues(mockResult);
+    }
+
+    // Bind values from network request
+    function bindQuizValues(data) {
+      currentQuiz = data;
+      quizLoadingPane.style.display = "none";
+      quizMeaning.innerText = data.meaning;
+
+      // Build options array (shuffled)
+      const sentences = [
+        { text: data.correctSentence, isCorrect: true },
+        { text: data.wrongSentence1, isCorrect: false },
+        { text: data.wrongSentence2, isCorrect: false }
+      ];
+
+      // Fisher-Yates Shuffle
+      for (let i = sentences.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [sentences[i], sentences[j]] = [sentences[j], sentences[i]];
+      }
+
+      quizOptionsList.innerHTML = "";
+      sentences.forEach((opt, idx) => {
+        const optCard = document.createElement('div');
+        optCard.className = "option-card";
+        optCard.innerText = opt.text;
+        
+        optCard.addEventListener('click', () => {
+          if (selectedOptionIdx !== null) return; // locked once clicked
+          selectOptionCard(idx, opt, optCard);
+        });
+
+        quizOptionsList.appendChild(optCard);
+      });
+    }
+
+    // Option selecting interaction
+    function selectOptionCard(index, option, element) {
+      selectedOptionIdx = index;
+      const optionCards = quizOptionsList.getElementsByClassName('option-card');
+
+      // Lock all option cards
+      for (let card of optionCards) {
+        card.classList.add('locked');
+      }
+
+      const wordState = state.words[selectedWord] || { correct: 0, wrong: 0, level: 1 };
+      let updatedCorrect = wordState.correct || 0;
+      let levelValue = wordState.level || 1;
+
+      const msgs = LANG_MESSAGES[targetLanguage] || LANG_MESSAGES.en;
+
+      if (option.isCorrect) {
+        // CORRECT ANSWER PATH
+        element.classList.add('correct', 'correct-pulse');
+        playSoundCorrect();
+
+        // Increment rewards
+        state.streak += 1;
+        let earnedXp = 10;
+        let streakBonusApplied = false;
+
+        if (state.streak >= 3) {
+          earnedXp += 5;
+          streakBonusApplied = true;
+        }
+
+        state.xp += earnedXp;
+        updatedCorrect += 1;
+
+        // Check level ups
+        const maxLevelReq = levelValue * 5;
+        let leveledUp = false;
+
+        if (updatedCorrect >= maxLevelReq && levelValue < 5) {
+          levelValue += 1;
+          updatedCorrect = 0; // reset progress on new level
+          state.xp += 20; // level up bonus
+          leveledUp = true;
+        }
+
+        state.words[selectedWord] = {
+          correct: updatedCorrect,
+          wrong: wordState.wrong || 0,
+          level: levelValue
+        };
+
+        // Render feedback details
+        quizFeedbackBox.className = "feedback-box correct";
+        quizFeedbackBox.style.display = "block";
+        
+        let feedbackHeader = msgs.correct;
+        let feedbackContent = `+10 ${msgs.xp}`;
+        if (streakBonusApplied) {
+          feedbackContent += ` (+5 ${msgs.streakBonus || 'Combo bonus!'})`;
+        }
+
+        document.getElementById('feedbackTitle').innerText = feedbackHeader;
+        document.getElementById('feedbackBody').innerText = feedbackContent;
+        document.getElementById('feedbackNote').innerText = currentQuiz.usageNote || "";
+
+        // Trigger gorgeous level up alert
+        if (leveledUp) {
+          setTimeout(() => {
+            triggerLevelUpModal(selectedWord, levelValue);
+          }, 600);
+        }
+
+      } else {
+        // WRONG ANSWER PATH
+        element.classList.add('wrong', 'wrong-shake');
+        playSoundWrong();
+
+        // Reveal the correct option with a supportive green highlight
+        const sentences = Array.from(optionCards);
+        sentences.forEach((cardEl) => {
+          if (cardEl.innerText === currentQuiz.correctSentence) {
+            cardEl.classList.add('correct');
+          }
+        });
+
+        state.streak = 0;
+        state.hearts -= 1;
+
+        state.words[selectedWord] = {
+          correct: wordState.correct || 0,
+          wrong: (wordState.wrong || 0) + 1,
+          level: levelValue
+        };
+
+        // Render feedback details
+        quizFeedbackBox.className = "feedback-box wrong";
+        quizFeedbackBox.style.display = "block";
+
+        document.getElementById('feedbackTitle').innerText = msgs.wrong;
+        document.getElementById('feedbackBody').innerText = `-1 ❤️ ${msgs.hearts || 'Heart'}`;
+        document.getElementById('feedbackNote').innerText = currentQuiz.usageNote || "";
+
+        // Check if Game Over completely
+        if (state.hearts <= 0) {
+          setTimeout(() => {
+            alert(msgs.noHearts);
+            state.hearts = 5; // Reset game state
+            state.streak = 0;
+            saveState();
+            returnToWordsScreen();
+          }, 1200);
+          return;
+        }
+      }
+
+      // Save State
+      saveState();
+
+      // Enable the confirmation button to proceed
+      quizConfirmBtn.disabled = false;
+
+      // Update progress bar fill dynamically
+      const limitVal = levelValue * 5;
+      progressBarProgress.innerText = `${updatedCorrect}/${limitVal}`;
+      quizProgressBarFill.style.width = `${Math.min(100, (updatedCorrect / limitVal) * 100)}%`;
+    }
+
+    // Level up visual container
+    function triggerLevelUpModal(word, newLevel) {
+      playSoundLevelUp();
+      createConfettiExplosion();
+
+      const msgs = LANG_MESSAGES[targetLanguage] || LANG_MESSAGES.en;
+      let msgText = `You promoted "${word}" to ${msgs.levelOf || 'Level'} ${newLevel}!`;
+      if (newLevel >= 5) {
+        msgText = `Perfect Mastery! You have fully mastered "${word}"! 🎓`;
+      }
+      
+      document.getElementById('levelUpMsg').innerText = msgText;
+      levelUpDialog.classList.add('active');
+    }
+
+    // Confetti creation logic (Pure Web Vector)
+    function createConfettiExplosion() {
+      const container = document.getElementById('confettiContainer');
+      container.innerHTML = "";
+
+      const colors = ['#FFD700', '#FF6B35', '#4CAF50', '#1a73e8', '#ef5350', '#E040FB', '#00E676'];
+
+      for (let i = 0; i < 35; i++) {
+        const particle = document.createElement('div');
+        particle.className = "confetti-particle";
+        
+        // Random alignments
+        const left = Math.floor(Math.random() * 100);
+        const delay = Math.random() * 0.5;
+        const color = colors[Math.floor(Math.random() * colors.length)];
+        const size = Math.floor(Math.random() * 6) + 8;
+
+        particle.style.left = `${left}%`;
+        particle.style.background = color;
+        particle.style.width = `${size}px`;
+        particle.style.height = `${size}px`;
+        particle.style.animationDelay = `${delay}s`;
+
+        container.appendChild(particle);
+      }
+    }
+
+    // Swap back
+    function returnToWordsScreen() {
+      screenQuiz.classList.remove('active');
+      screenWords.classList.add('active');
+      renderWordGrid();
+    }
+
+    // Storage listeners reacting to vocab updates in other browser tabs
+    if (isExtension) {
+      chrome.storage.onChanged.addListener((changes, namespace) => {
+        if (changes.vocab) {
+          vocab = changes.vocab.newValue || [];
+          renderWordGrid();
+        }
+        if (changes.trainingState) {
+          state = changes.trainingState.newValue || { xp: 0, hearts: 5, streak: 0, words: {} };
+          updateDashboardStats();
+          renderWordGrid();
+        }
+      });
+    }
+
+    // Binding event actions to standard elements
+    document.getElementById('headerBackBtn').addEventListener('click', () => {
+      // In chrome tabs, window.close() closes the current active tab
+      window.close();
+    });
+
+    pronounceBtn.addEventListener('click', () => {
+      if (selectedWord) triggerPronunciation(selectedWord);
+    });
+
+    quizConfirmBtn.addEventListener('click', () => {
+      // Go back to words list grid
+      returnToWordsScreen();
+    });
+
+    quizBackToWordsBtn.addEventListener('click', () => {
+      returnToWordsScreen();
+    });
+
+    document.getElementById('levelUpCloseBtn').addEventListener('click', () => {
+      levelUpDialog.classList.remove('active');
+    });
+
+    // Fire the initial state loader on page startup
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+    });
+  </script>
+</body>
+</html>

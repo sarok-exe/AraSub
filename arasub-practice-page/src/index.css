@@ -1,0 +1,110 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&family=Space+Grotesk:wght@500;700;900&family=JetBrains+Mono:wght@400;500;700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Space Grotesk", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+/* Custom classes for the Bold Typography Duolingo Theme */
+.duo-card {
+  background: #1e1e1e;
+  border: 2px solid #333333;
+  border-bottom-width: 4px;
+  border-radius: 16px;
+  transition: all 0.15s;
+}
+.duo-card:hover {
+  background: #252525;
+  border-color: #444444;
+}
+.duo-card-active {
+  background: #132f4c !important;
+  border-color: #1a73e8 !important;
+}
+.progress-bar-bg {
+  background: #333333;
+  border-radius: 10px;
+  height: 16px;
+  width: 100%;
+}
+.progress-bar-fill {
+  background: linear-gradient(90deg, #58cc02, #84d845);
+  border-radius: 10px;
+  height: 100%;
+  position: relative;
+}
+.progress-bar-fill::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 10%;
+  width: 80%;
+  height: 4px;
+  background: rgba(255,255,255,0.25);
+  border-radius: 2px;
+}
+.btn-primary {
+  background: #1a73e8;
+  border-bottom: 4px solid #0d47a1;
+  border-radius: 16px;
+  color: white;
+  font-weight: bold;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  transition: all 0.1s;
+}
+.btn-primary:active {
+  transform: translateY(2px);
+  border-bottom-width: 2px;
+}
+.btn-secondary-duo {
+  background: #1e1e1e;
+  border: 2px solid #333333;
+  border-bottom-width: 4px;
+  border-radius: 16px;
+  color: #aaaaaa;
+  font-weight: bold;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  transition: all 0.1s;
+}
+.btn-secondary-duo:hover {
+  background: #252525;
+  color: white;
+}
+.btn-secondary-duo:active {
+  transform: translateY(2px);
+  border-bottom-width: 2px;
+}
+.btn-red-duo {
+  background: #ef5350;
+  border-bottom: 4px solid #b71c1c;
+  border-radius: 16px;
+  color: white;
+  font-weight: bold;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  transition: all 0.1s;
+}
+.btn-red-duo:hover {
+  background: #f44336;
+}
+.btn-red-duo:active {
+  transform: translateY(2px);
+  border-bottom-width: 2px;
+}
+.stat-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: bold;
+  font-size: 18px;
+}
+.word-display {
+  font-size: 48px;
+  font-weight: 950;
+  letter-spacing: -1.5px;
+}
+

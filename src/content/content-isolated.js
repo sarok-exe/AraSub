@@ -1,13 +1,27 @@
 (function () {
   "use strict";
 
+  // --- Structured Error System ---
+  function ERR(code, message, context, data) {
+    const err = {
+      type: "ARA_ERROR",
+      code: code,
+      message: message,
+      context: context || "content.unknown",
+      timestamp: Date.now(),
+      data: data || null
+    };
+    console.warn(`[${err.context}] ${err.code}: ${err.message}`, data || "");
+    return err;
+  }
+
   try {
     const e = document.createElement("script");
     e.src = chrome.runtime.getURL("src/content/content-main.js");
     e.onload = function() { e.remove(); };
     (document.head || document.documentElement || document).appendChild(e);
   } catch (e) {
-    console.warn("[AraSub] Failed to inject content-main.js:", e);
+    ERR("INJECT_FAILED", e.message, "content.init");
   }
 
   const ee = "__ARA_",
@@ -671,7 +685,7 @@
           const h = p.data.translated.split("\n");
           h.length === c.length ? h.forEach((d, idx) => Ke(e, c[idx], d.trim())) : (console.warn(`[AraSub] Batch line mismatch: expected ${c.length}, got ${h.length}`), (await bn(e, c, t, n)) === 0 && i++);
         } else i++;
-      } catch (p) { (i++, console.warn("[AraSub] Translation batch failed:", p)); }
+      } catch (p) { (i++, ERR("TRANSLATE_BATCH_FAILED", p?.message || "Batch failed", "content.translate")); }
       (de(!0), a++);
       const f = Math.round((a / o.length) * 100);
       (x("translating", f), await yn(mn));
@@ -689,7 +703,7 @@
         try {
           const p = await chrome.runtime.sendMessage({ type: "TRANSLATE", payload: { texts: [a], targetLang: n, sourceLang: _sourceLang } });
           if (p.success && p.data) return { text: a, translated: p.data.translated.trim() };
-        } catch {}
+    } catch (e) { ERR("SAVE_WORD_CRASH", e?.message || "Save word exception", "content.saveWord", { word }); }
         return null;
       }));
       for (const res of results) {
@@ -745,7 +759,7 @@
         }
       } catch {}
       await fe(_, I, n);
-    } catch (r) { (console.warn("[AraSub] handleSubtitleXML failed:", r), x("no_subtitle")); }
+    } catch (r) { ERR("SUBTITLE_XML_FAILED", r?.message || "XML processing error", "content.handleSubtitleXML", { bytes: e.length }); x("no_subtitle"); }
   }
 
   async function Sn(e, t) {
@@ -769,7 +783,7 @@
         console.log(`[AraSub] tlang: matched ${r}/${_.length} cues (${t.translatedTrack?.languageCode ?? "ar"})`);
       } else console.log("[AraSub] tlang: skipped — translatedJson3=" + !!t.translatedJson3 + " xn(I)=" + xn(I));
       await fe(_, I, n);
-    } catch (r) { (console.warn("[AraSub] handleSubtitleJson3 failed:", r), x("no_subtitle")); }
+    } catch (r) { ERR("SUBTITLE_JSON3_FAILED", r?.message || "json3 processing error", "content.handleSubtitleJson3", { bytes: e.length }); x("no_subtitle"); }
   }
 
   function xn(e) { return true; }
@@ -800,7 +814,7 @@
         }
       } catch {}
       await fe(_, I, n);
-    } catch (r) { (console.warn("[AraSub] Caption track processing failed:", r), x("no_subtitle")); }
+    } catch (r) { ERR("CAPTION_TRACK_FAILED", r?.message || "Caption track error", "content.captionTrack"); x("no_subtitle"); }
   }
 
   function En() {
@@ -832,7 +846,7 @@
           const n = t.payload;
           _sourceLang = n.sourceLang || _sourceLang;
           chrome.storage.local.set({ sourceLanguage: _sourceLang }).catch(() => {});
-          vn(n.xml, n.track).catch((r) => { console.warn("[AraSub] handleSubtitleXML error:", r); });
+          vn(n.xml, n.track).catch((r) => { ERR("POST_XML_FAILED", r?.message || "XML message error", "content.postMessage.xml"); });
         }
         else if (t.type === et) {
           const n = t.payload;
@@ -916,8 +930,8 @@
       div.className = "word-popup-explanation";
       div.textContent = explanation;
       H && H.appendChild(div);
-    } catch {
-      // ignore
+    } catch (e) {
+      ERR("EXPLAIN_WORD_CRASH", e?.message || "Explain word exception", "content.explainWord", { word });
     }
     if (btn) {
       btn.classList.remove("loading");
@@ -945,7 +959,7 @@
     try {
       const g = await chrome.runtime.sendMessage({ type: "LOOKUP_WORD", payload: { word: n } });
       g.success && g.data ? (o = g.data) : (o = { error: g.success ? "not found" : g.error || "not found" });
-    } catch { o = { error: "not found" }; }
+    } catch (e) { ERR("WORD_LOOKUP_CRASH", e?.message || "Word lookup exception", "content.wordPopup"); o = { error: "not found" }; }
     if (!w || !w.querySelector("#langtube-subtitle-container")) return;
     const i = e.getBoundingClientRect(), c = v?.getBoundingClientRect();
     if (!c) return;
@@ -966,7 +980,7 @@
   function Mn() {
     w && (w.addEventListener("click", (e) => {
       const t = e.target;
-      if (t.classList.contains("clickable-word")) { (e.stopPropagation(), An(t).catch((n) => { console.warn("[AraSub] Word lookup failed:", n); })); return; }
+      if (t.classList.contains("clickable-word")) { (e.stopPropagation(), An(t).catch((n) => { ERR("WORD_CLICK_FAILED", n?.message || "Word click error", "content.clickableWord"); })); return; }
       H && !H.contains(t) && Z();
     }),
       document.addEventListener("keydown", (e) => { e.key === "Escape" && H && Z(); }));

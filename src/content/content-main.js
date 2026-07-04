@@ -2,6 +2,20 @@
   "use strict";
   if (window.__ARA_MAIN__) return;
   window.__ARA_MAIN__ = true;
+
+  // --- Structured Error System ---
+  function ERR(code, message, context, data) {
+    const err = {
+      type: "ARA_ERROR",
+      code: code,
+      message: message,
+      context: context || "contentMain.unknown",
+      timestamp: Date.now(),
+      data: data || null
+    };
+    console.warn(`[${err.context}] ${err.code}: ${err.message}`, data || "");
+    return err;
+  }
   const b = /\/youtubei\/v1\/player/,
     f = /\/api\/timedtext/,
     E = "__ARA_SUBTITLE_XML__",
@@ -206,7 +220,7 @@
         }).filter(Boolean);
         if (i.length > 0) { console.log("[AraSub] Extracted", i.length, "segments from page data"); return { events: i }; }
       }
-    } catch (r) { console.warn("[AraSub] Page extraction error:", r); }
+    } catch (r) { ERR("PAGE_EXTRACTION_FAILED", r?.message || "Page data extraction error", "contentMain.extractPageData"); }
     return null;
   }
   function S(e, t) {
@@ -238,7 +252,7 @@
         s = await n.text();
       if (n.ok && s.length > 0 && w(s)) return s;
     } catch (t) {
-      console.warn("[AraSub] YouTube tlang json3 fetch failed:", t);
+      ERR("TLANG_FETCH_FAILED", t?.message || "tlang json3 fetch error", "contentMain.fetchTlang");
     }
     return null;
   }
@@ -359,7 +373,7 @@
         (i = !0),
         await I(h));
     } catch (r) {
-      console.warn("[AraSub] Player API call failed:", r);
+      ERR("PLAYER_API_FAILED", r?.message || "Player API call error", "contentMain.fetchPlayer");
     }
   }
   let _pot = null;
@@ -462,7 +476,7 @@
         );
       }));
   } catch (e) {
-    console.warn("[AraSub] XHR patching failed, using fetch only:", e);
+    ERR("XHR_PATCH_FAILED", e?.message || "XHR patching error", "contentMain.init");
   }
   function L() {
     const e = _(location.href);

@@ -2,3 +2,5 @@
 *.log
 node_modules/
 dist/
+server/arasub.db*
+server/.env
