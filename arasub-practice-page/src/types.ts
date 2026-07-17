@@ -16,15 +16,37 @@ export interface TrainingState {
   words: Record<string, WordMasteryState>;
 }
 
-export interface QuizPayload {
+export interface ProgressiveExample {
+  difficulty: number;
+  tense: string;
+  context: string;
   correctSentence: string;
-  wrongSentence1: string;
-  wrongSentence2: string;
-  meaning: string;
-  usageNote: string;
+  wrongSentences: string[];
+  explanation: string;
 }
 
+export interface QuizPayload {
+  word: string;
+  meaning: string;
+  phonetic?: string;
+  partOfSpeech?: string;
+  examples: ProgressiveExample[];
+}
+
+export interface AuthUser {
+  email: string;
+  token: string;
+}
+
+export type Screen = 'home' | 'practice' | 'vocabulary' | 'quiz' | 'progress' | 'settings';
+
 export interface LanguagePack {
+  appName: string;
+  tagline: string;
+  practice: string;
+  vocabulary: string;
+  progress: string;
+  settings: string;
   chooseWord: string;
   noWords: string;
   noWordsHint: string;
@@ -45,4 +67,22 @@ export interface LanguagePack {
   hearts: string;
   xp: string;
   streak: string;
+  login: string;
+  register: string;
+  email: string;
+  password: string;
+  loginTitle: string;
+  registerTitle: string;
+  startPractice: string;
+  examples: string;
+  difficulty: string;
+  tense: string;
+  context: string;
+  explanation: string;
+  step: string;
+  continue_: string;
+  finish: string;
+  totalXp: string;
+  wordsLearned: string;
+  currentLevel: string;
 }

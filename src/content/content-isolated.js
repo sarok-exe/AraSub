@@ -944,6 +944,7 @@
       await chrome.runtime.sendMessage({ type: "SAVE_WORD", payload: { word } });
       const btn = H && H.querySelector(".word-popup-save-btn");
       if (btn) { btn.textContent = "Saved!"; btn.style.opacity = "0.6"; btn.disabled = true; }
+      setTimeout(() => Z(), 300);
     } catch {}
   }
 
@@ -975,6 +976,8 @@
     xb && xb.addEventListener("click", (g) => { g.stopPropagation(); Oe(n); });
     const sb = p.querySelector(".word-popup-save-btn");
     sb && sb.addEventListener("click", (g) => { g.stopPropagation(); _saveWord(n); });
+    p.addEventListener("mouseleave", () => { H && (H._leaveTimer = setTimeout(() => { H && H._leaveTimer && Z(); }, 400)); });
+    p.addEventListener("mouseenter", () => { if (H && H._leaveTimer) { clearTimeout(H._leaveTimer); H._leaveTimer = null; } });
   }
 
   function Mn() {

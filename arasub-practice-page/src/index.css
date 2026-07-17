@@ -7,104 +7,64 @@
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
-/* Custom classes for the Bold Typography Duolingo Theme */
-.duo-card {
-  background: #1e1e1e;
-  border: 2px solid #333333;
-  border-bottom-width: 4px;
-  border-radius: 16px;
-  transition: all 0.15s;
-}
-.duo-card:hover {
-  background: #252525;
-  border-color: #444444;
-}
-.duo-card-active {
-  background: #132f4c !important;
-  border-color: #1a73e8 !important;
-}
-.progress-bar-bg {
-  background: #333333;
-  border-radius: 10px;
-  height: 16px;
-  width: 100%;
-}
-.progress-bar-fill {
-  background: linear-gradient(90deg, #58cc02, #84d845);
-  border-radius: 10px;
-  height: 100%;
-  position: relative;
-}
-.progress-bar-fill::after {
-  content: '';
-  position: absolute;
-  top: 3px;
-  left: 10%;
-  width: 80%;
-  height: 4px;
-  background: rgba(255,255,255,0.25);
-  border-radius: 2px;
-}
-.btn-primary {
-  background: #1a73e8;
-  border-bottom: 4px solid #0d47a1;
-  border-radius: 16px;
-  color: white;
-  font-weight: bold;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-  transition: all 0.1s;
-}
-.btn-primary:active {
-  transform: translateY(2px);
-  border-bottom-width: 2px;
-}
-.btn-secondary-duo {
-  background: #1e1e1e;
-  border: 2px solid #333333;
-  border-bottom-width: 4px;
-  border-radius: 16px;
-  color: #aaaaaa;
-  font-weight: bold;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-  transition: all 0.1s;
-}
-.btn-secondary-duo:hover {
-  background: #252525;
-  color: white;
-}
-.btn-secondary-duo:active {
-  transform: translateY(2px);
-  border-bottom-width: 2px;
-}
-.btn-red-duo {
-  background: #ef5350;
-  border-bottom: 4px solid #b71c1c;
-  border-radius: 16px;
-  color: white;
-  font-weight: bold;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-  transition: all 0.1s;
-}
-.btn-red-duo:hover {
-  background: #f44336;
-}
-.btn-red-duo:active {
-  transform: translateY(2px);
-  border-bottom-width: 2px;
-}
-.stat-badge {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: bold;
-  font-size: 18px;
-}
-.word-display {
-  font-size: 48px;
-  font-weight: 950;
-  letter-spacing: -1.5px;
+/* ── Base ────────────────────────────────────────────────────────────── */
+html {
+  scroll-behavior: smooth;
 }
 
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ── Scrollbar ────────────────────────────────────────────────────────── */
+::-webkit-scrollbar {
+  width: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #0f0f0f;
+}
+::-webkit-scrollbar-thumb {
+  background: #2a2a4a;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #3a3a5a;
+}
+
+/* ── Selection ────────────────────────────────────────────────────────── */
+::selection {
+  background: #0078D7;
+  color: white;
+}
+
+/* ── Animations ───────────────────────────────────────────────────────── */
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+@keyframes pulse-glow {
+  0%, 100% { box-shadow: 0 0 20px rgba(0,120,215,0.15); }
+  50% { box-shadow: 0 0 40px rgba(0,120,215,0.3); }
+}
+
+.animate-float {
+  animation: float 3s ease-in-out infinite;
+}
+
+.animate-pulse-glow {
+  animation: pulse-glow 3s ease-in-out infinite;
+}
+
+/* ── Utility ──────────────────────────────────────────────────────────── */
+.text-gradient {
+  background: linear-gradient(135deg, #0078D7, #00B7C3);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.tile-shadow {
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+}

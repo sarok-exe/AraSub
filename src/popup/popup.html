@@ -4,579 +4,537 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=360" />
   <title>AraSub</title>
-<style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
-* { margin: 0; padding: 0; box-sizing: border-box; }
-body {
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  background: #0f0f0f;
-  color: #e0e0e0;
-  width: 320px;
-  padding: 16px;
-  font-size: 13px;
-}
-.header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 16px;
-}
-.logo svg { width: 28px; height: 28px; }
-.header-text .title { font-size: 16px; font-weight: 700; color: #fff; }
-.header-text .tagline { font-size: 11px; color: #888; margin-top: 1px; }
-.state-empty { text-align: center; padding: 20px 0; }
-.state-empty .state-icon { margin-bottom: 10px; }
-.state-empty .state-text { color: #aaa; font-size: 13px; }
-.state-empty .state-hint { color: #666; font-size: 11px; margin-top: 4px; }
-.card {
-  background: #1a1a1a;
-  border-radius: 10px;
-  padding: 16px;
-  margin-bottom: 12px;
-  border: 1px solid #2a2a2a;
-}
-.card h2 {
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: #888;
-  margin-bottom: 12px;
-}
-.form-group { margin-bottom: 14px; }
-.form-group:last-child { margin-bottom: 0; }
-label {
-  display: block;
-  font-size: 12px;
-  color: #aaa;
-  margin-bottom: 6px;
-}
-.radio-group {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.radio-label {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  color: #ccc;
-  cursor: pointer;
-}
-.radio-label input[type="radio"] { accent-color: #4CAF50; }
-.download-status {
-  font-size: 11px;
-  color: #888;
-  margin-top: 8px;
-  min-height: 16px;
-}
-.download-status.success { color: #4CAF50; }
-.download-status.error { color: #ef5350; }
-.ready-header { margin-bottom: 12px; text-align: center; }
-.btn {
-  display: inline-block;
-  border: none;
-  border-radius: 6px;
-  padding: 8px 16px;
-  font-size: 12px;
-  cursor: pointer;
-  font-weight: 600;
-  text-decoration: none;
-}
-.btn-primary { background: #D4AF37; color: #1a1a1a; margin-top: 10px; }
-.btn-primary:hover { background: #C5A028; }
-.btn-primary:disabled { opacity: 0.5; cursor: default; }
-.btn-primary:disabled:hover { background: #D4AF37; }
-.btn-secondary { background: #2a2a2a; color: #ccc; }
-.btn-secondary:hover { background: #333; }
-.state-translating { text-align: center; }
-.state-translating .state-text { color: #4CAF50; font-weight: 600; margin-bottom: 8px; }
-.progress-track {
-  background: #2a2a2a;
-  border-radius: 4px;
-  height: 6px;
-  overflow: hidden;
-  margin-bottom: 12px;
-}
-.progress-bar {
-  background: #4CAF50;
-  height: 100%;
-  border-radius: 4px;
-  transition: width 0.3s;
-}
-.settings-body { margin-top: 12px; }
-.slider-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-input[type="range"] {
-  flex: 1;
-  -webkit-appearance: none;
-  appearance: none;
-  height: 4px;
-  background: #333;
-  border-radius: 2px;
-  outline: none;
-}
-input[type="range"]::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: #4CAF50;
-  cursor: pointer;
-  border: 2px solid #0f0f0f;
-  box-shadow: 0 0 0 1px #4CAF50;
-}
-.size-value {
-  font-size: 14px;
-  font-weight: 600;
-  color: #4CAF50;
-  min-width: 32px;
-  text-align: center;
-}
-.preview-box {
-  margin-top: 10px;
-  background: #0f0f0f;
-  border-radius: 6px;
-  padding: 10px 14px;
-  text-align: center;
-}
-.preview-box .en { color: #fff; font-weight: 600; }
-.preview-box .tr { color: #4CAF50; font-weight: 700; }
-.toggle-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.toggle {
-  position: relative;
-  width: 40px;
-  height: 22px;
-  background: #333;
-  border-radius: 11px;
-  cursor: pointer;
-  transition: background 0.2s;
-  flex-shrink: 0;
-}
-.toggle.on { background: #4CAF50; }
-.toggle::after {
-  content: '';
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: #fff;
-  transition: transform 0.2s;
-}
-.toggle.on::after { transform: translateX(18px); }
-.about-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 12px;
-  color: #888;
-}
-.about-row .name { color: #aaa; font-weight: 500; }
-.save-toast {
-  position: fixed;
-  bottom: 16px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: #2a2a2a;
-  color: #4CAF50;
-  padding: 6px 14px;
-  border-radius: 6px;
-  font-size: 12px;
-  opacity: 0;
-  transition: opacity 0.3s;
-  pointer-events: none;
-}
-.save-toast.show { opacity: 1; }
-.save-toast.error { color: #ef5350; }
-.error-bar {
-  display: none;
-  margin-top: 8px;
-  background: #2a1a1a;
-  border: 1px solid #5a2a2a;
-  border-radius: 6px;
-  padding: 8px 12px;
-  cursor: pointer;
-  user-select: none;
-  font-size: 11px;
-}
-.error-bar.has-errors { display: block; }
-.error-summary { color: #ef5350; font-weight: 600; font-size: 11px; }
-.error-list { display: none; margin-top: 6px; max-height: 120px; overflow-y: auto; }
-.error-list.open { display: block; }
-.error-item {
-  padding: 4px 0;
-  border-top: 1px solid #3a2a2a;
-  font-size: 10px;
-  color: #cc8888;
-  line-height: 1.4;
-}
-.error-item:first-child { border-top: none; }
-.error-item .ctx { color: #aa6666; }
-.error-item .msg { color: #dd9999; }
-.error-item .time { color: #666; font-size: 9px; }
-select {
-  background: #2a2a2a;
-  color: #e0e0e0;
-  border: 1px solid #3a3a3a;
-  border-radius: 4px;
-  padding: 6px 8px;
-  font-size: 12px;
-  width: 100%;
-  outline: none;
-}
-select:focus { border-color: #4CAF50; }
-input[type="text"], input[type="password"] {
-  background: #2a2a2a;
-  color: #e0e0e0;
-  border: 1px solid #3a3a3a;
-  border-radius: 4px;
-  padding: 6px 8px;
-  font-size: 12px;
-  width: 100%;
-  outline: none;
-}
-input[type="text"]:focus, input[type="password"]:focus { border-color: #4CAF50; }
-.tabs { display: flex; gap: 4px; margin-bottom: 12px; }
-.tab { flex: 1; text-align: center; padding: 6px; border-radius: 6px; cursor: pointer; font-size: 11px; font-weight: 600; color: #888; background: #1a1a1a; border: 1px solid #2a2a2a; transition: all 0.15s; }
-.tab.active { color: #4CAF50; border-color: #4CAF50; background: #1a2a1a; }
-.tab-content { display: none; }
-.tab-content.active { display: block; }
-.vocab-item { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #2a2a2a; font-size: 12px; }
-.vocab-item:last-child { border-bottom: none; }
-.vocab-word { color: #fff; font-weight: 600; }
-.vocab-date { color: #666; font-size: 10px; }
-.vocab-remove { color: #ef5350; cursor: pointer; font-size: 14px; padding: 0 4px; }
-.vocab-empty { color: #666; text-align: center; padding: 16px 0; font-size: 12px; }
-.anki-status { font-size: 11px; color: #888; margin-top: 6px; min-height: 16px; }
-.anki-status.success { color: #4CAF50; }
-.anki-status.error { color: #ef5350; }
-.extension-toggle-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 16px;
-  background: #1a1a1a;
-  border: 1px solid #2a2a2a;
-  border-radius: 10px;
-  margin-bottom: 12px;
-}
-.extension-toggle-row .label {
-  font-size: 13px;
-  font-weight: 600;
-  color: #fff;
-}
-.extension-toggle-row .hint {
-  font-size: 10px;
-  color: #666;
-  margin-top: 2px;
-}
-</style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0f0f0f;
+      color: #e0e0e0;
+      width: 320px;
+      padding: 14px;
+      font-size: 12px;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .header .logo { width: 28px; height: 28px; border-radius: 6px; flex-shrink: 0; }
+    .header-text { flex: 1; min-width: 0; }
+    .header-text .title { font-size: 15px; font-weight: 700; color: #fff; line-height: 1; }
+    .header-text .tagline { font-size: 10px; color: #888; margin-top: 2px; }
+
+    .toggle {
+      position: relative;
+      width: 38px;
+      height: 20px;
+      background: #333;
+      border-radius: 11px;
+      cursor: pointer;
+      transition: background 0.2s;
+      flex-shrink: 0;
+    }
+    .toggle.on { background: #4CAF50; }
+    .toggle::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #fff;
+      transition: transform 0.2s;
+    }
+    .toggle.on::after { transform: translateX(18px); }
+
+    .tile-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .tile {
+      position: relative;
+      aspect-ratio: 1;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      color: #fff;
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 13px;
+      overflow: hidden;
+      padding: 0;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .tile::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.18), transparent 60%);
+      pointer-events: none;
+    }
+    .tile:hover {
+      transform: translateY(-2px) scale(1.02);
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.5);
+    }
+    .tile:active { transform: scale(0.97); }
+    .tile-icon {
+      position: relative;
+      z-index: 1;
+      width: 34px;
+      height: 34px;
+      opacity: 0.95;
+    }
+    .tile-label {
+      position: relative;
+      z-index: 1;
+      letter-spacing: 0.3px;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+    }
+    .tile::after {
+      content: '';
+      position: absolute;
+      bottom: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 30%;
+      height: 3px;
+      background: rgba(255, 255, 255, 0.3);
+      border-radius: 2px;
+    }
+    .tile-practice { background: linear-gradient(135deg, #0078D7, #005a9e); }
+    .tile-vocab { background: linear-gradient(135deg, #00B7C3, #008a94); }
+    .tile-progress { background: linear-gradient(135deg, #FFB900, #cc9400); }
+    .tile-settings { background: linear-gradient(135deg, #881798, #661272); }
+
+    .more-section { margin-bottom: 8px; }
+    .more-toggle {
+      width: 100%;
+      background: #1a1a1a;
+      border: 1px solid #2a2a2a;
+      border-radius: 8px;
+      padding: 9px 12px;
+      color: #ccc;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: inherit;
+    }
+    .more-toggle:hover { background: #222; }
+    .more-toggle .chev {
+      transition: transform 0.2s;
+      font-size: 10px;
+      color: #888;
+    }
+    .more-toggle.open .chev { transform: rotate(180deg); }
+    .more-body { display: none; margin-top: 8px; }
+    .more-body.open { display: block; }
+
+    .card {
+      background: #1a1a1a;
+      border: 1px solid #2a2a2a;
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .card h2 {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #888;
+      margin-bottom: 10px;
+    }
+    .form-group { margin-bottom: 10px; }
+    .form-group:last-child { margin-bottom: 0; }
+    label {
+      display: block;
+      font-size: 11px;
+      color: #aaa;
+      margin-bottom: 4px;
+    }
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .btn {
+      display: inline-block;
+      border: none;
+      border-radius: 6px;
+      padding: 7px 14px;
+      font-size: 12px;
+      cursor: pointer;
+      font-weight: 600;
+      font-family: inherit;
+    }
+    .btn-primary { background: #D4AF37; color: #1a1a1a; }
+    .btn-primary:hover { background: #C5A028; }
+    .btn-secondary { background: #2a2a2a; color: #ccc; }
+    .btn-secondary:hover { background: #333; }
+    .btn-primary:disabled { opacity: 0.5; cursor: default; }
+    .btn-block { display: block; width: 100%; text-align: center; }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    input[type=range] {
+      flex: 1;
+      -webkit-appearance: none;
+      appearance: none;
+      height: 3px;
+      background: #333;
+      border-radius: 2px;
+      outline: none;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #4CAF50;
+      cursor: pointer;
+      border: 2px solid #0f0f0f;
+      box-shadow: 0 0 0 1px #4CAF50;
+    }
+    .size-value {
+      font-size: 12px;
+      font-weight: 600;
+      color: #4CAF50;
+      min-width: 36px;
+      text-align: center;
+    }
+
+    select, input[type=text], input[type=password] {
+      background: #2a2a2a;
+      color: #e0e0e0;
+      border: 1px solid #3a3a3a;
+      border-radius: 4px;
+      padding: 5px 7px;
+      font-size: 11px;
+      width: 100%;
+      outline: none;
+      font-family: inherit;
+    }
+    select:focus, input[type=text]:focus, input[type=password]:focus { border-color: #4CAF50; }
+    input[type=color] {
+      flex: 1;
+      height: 28px;
+      border: none;
+      border-radius: 4px;
+      background: transparent;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .anki-status {
+      font-size: 10px;
+      color: #888;
+      margin-top: 6px;
+      min-height: 14px;
+    }
+    .anki-status.success { color: #4CAF50; }
+    .anki-status.error { color: #ef5350; }
+
+    .error-bar {
+      display: none;
+      margin-top: 8px;
+      background: #2a1a1a;
+      border: 1px solid #5a2a2a;
+      border-radius: 6px;
+      padding: 6px 10px;
+      cursor: pointer;
+      font-size: 10px;
+      user-select: none;
+    }
+    .error-bar.has-errors { display: block; }
+    .error-summary { color: #ef5350; font-weight: 600; }
+    .error-list { display: none; margin-top: 4px; max-height: 100px; overflow-y: auto; }
+    .error-list.open { display: block; }
+    .error-item {
+      padding: 2px 0;
+      border-top: 1px solid #3a2a2a;
+      font-size: 9px;
+      color: #cc8888;
+      line-height: 1.3;
+    }
+    .error-item:first-child { border-top: none; }
+    .error-item .ctx { color: #aa6666; }
+    .error-item .msg { color: #dd9999; }
+    .error-item .time { color: #666; font-size: 8px; }
+
+    .save-toast {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #2a2a2a;
+      color: #4CAF50;
+      padding: 5px 12px;
+      border-radius: 6px;
+      font-size: 11px;
+      opacity: 0;
+      transition: opacity 0.3s;
+      pointer-events: none;
+    }
+    .save-toast.show { opacity: 1; }
+    .save-toast.error { color: #ef5350; }
+
+    .auth-msg { font-size: 10px; margin-top: 6px; min-height: 14px; }
+
+    .about-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .about-row .label { font-size: 11px; color: #888; }
+  </style>
 </head>
 <body>
 
-<div class="header">
-  <div class="logo">
-    <img src="../../assets/icons/logo-48.png" alt="AraSub" width="28" height="28" style="border-radius:6px">
-  </div>
-  <div class="header-text">
-    <div class="title">AraSub</div>
-    <div class="tagline">Bilingual YouTube Subtitles</div>
-  </div>
-</div>
-
-<div class="extension-toggle-row">
-  <div>
-    <div class="label">AraSub</div>
-    <div class="hint">Toggle bilingual subtitles on/off</div>
-  </div>
-  <div class="toggle" id="extension-toggle"></div>
-</div>
-
-<div class="tabs">
-  <div class="tab active" data-tab="subtitles">Subtitles</div>
-  <div class="tab" data-tab="vocab">Vocabulary</div>
-  <div class="tab" data-tab="practice">Practice</div>
-  <div class="tab" data-tab="account">Account</div>
-  <div class="tab" data-tab="settings">Settings</div>
-</div>
-
-<div class="tab-content active" id="tab-subtitles">
-  <main id="main-content"></main>
-</div>
-
-<div class="tab-content" id="tab-vocab">
-  <div class="card">
-    <h2>My Vocabulary</h2>
-    <div id="vocab-list"><div class="vocab-empty">No words saved yet.<br>Click a subtitle word, then "Save to Vocab".</div></div>
-  </div>
-</div>
-
-<div class="tab-content" id="tab-practice">
-  <div class="card" style="text-align:center;border-color:#4CAF50">
-    <h2>Word Practice</h2>
-    <p style="font-size:13px;color:#ccc;margin-bottom:12px">Test your vocabulary with AI-generated quizzes.</p>
-    <div style="font-size:48px;margin-bottom:12px">🎯</div>
-    <p style="font-size:12px;color:#888;margin-bottom:16px">
-      Pick a word → 3 sentences, only 1 correct<br>
-      Earn XP, build streaks, master your words
-    </p>
-    <div id="practice-tier-info" style="font-size:11px;margin-bottom:8px"></div>
-    <button class="btn btn-primary" id="btn-open-practice" style="display:block;width:100%;text-align:center">Open Practice</button>
-  </div>
-</div>
-
-  <div class="tab-content" id="tab-account">
-    <div id="account-logged-out">
-      <div style="font-size:10px;color:#666;margin-bottom:8px;text-align:center">Sign in to sync your vocabulary and training across devices</div>
-      <div class="card">
-        <h2>Sign In</h2>
-        <button class="btn btn-primary" id="btn-google-signin" style="width:100%;margin-bottom:10px;display:flex;align-items:center;justify-content:center;gap:8px">
-          <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20H42V20H24v8h11.3c-1.1 3-3.2 5.6-5.9 7.2l.1.1 9.5 7.4.1-.1C42 39 44 33.4 44 27c0-1.1-.1-2.1-.4-3z"/><path fill="#FF3D00" d="M12 28.4l-.2-.1-9.4-7.3h.1C4.5 25.7 8.8 30 14 32.2c1.8.8 3.8 1.3 5.8 1.4l-7.8-5.2z"/><path fill="#4CAF50" d="M24 44c5.4 0 10.4-1.8 14.2-4.8l-9.5-7.4c-2.8 1.8-6.3 2.8-10.1 2.4l-7.8 5.2C13.5 42.2 18.5 44 24 44z"/><path fill="#1976D2" d="M10 24c0-1.6.3-3.2.8-4.7L10 19.2l-9.5-7.4C.2 14.7 0 17.8 0 21s.2 6.3.6 9.2L10 24z"/><path fill="#1976D2" d="M24 4c3.1 0 5.9 1.1 8.1 3.1l7.2-7.2C35.4-1.2 29.9-4 24-4 14.4-4 6.2 2.2 2.5 11.2l9.5 7.4C14.5 11.8 18.8 8 24 4z"/></svg>
-          Sign in with Google
-        </button>
-        <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
-          <hr style="flex:1;border:none;border-top:1px solid #2a2a2a">
-          <span style="font-size:10px;color:#555">OR</span>
-          <hr style="flex:1;border:none;border-top:1px solid #2a2a2a">
-        </div>
-        <div class="form-group">
-          <label>Email</label>
-          <input type="text" id="auth-email" placeholder="your@email.com">
-        </div>
-        <div class="form-group">
-          <label>Password</label>
-          <input type="password" id="auth-password" placeholder="At least 6 characters">
-        </div>
-        <div style="display:flex;gap:8px">
-          <button class="btn btn-primary" id="btn-login" style="flex:1">Sign In</button>
-          <button class="btn btn-secondary" id="btn-signup" style="flex:1">Sign Up</button>
-        </div>
-        <div id="auth-message" style="font-size:11px;margin-top:8px;min-height:16px"></div>
-      </div>
+  <div class="header">
+    <img src="../../assets/icons/logo-48.png" alt="AraSub" class="logo">
+    <div class="header-text">
+      <div class="title">AraSub</div>
+      <div class="tagline">Bilingual YouTube Subtitles</div>
     </div>
-    <div id="account-logged-in" style="display:none">
+    <div class="toggle" id="extension-toggle" title="Toggle AraSub on/off"></div>
+  </div>
+
+  <div class="tile-grid">
+    <button class="tile tile-practice" data-screen="practice" type="button">
+      <svg class="tile-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+      <span class="tile-label">Practice</span>
+    </button>
+    <button class="tile tile-vocab" data-screen="vocabulary" type="button">
+      <svg class="tile-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+      <span class="tile-label">Vocabulary</span>
+    </button>
+    <button class="tile tile-progress" data-screen="progress" type="button">
+      <svg class="tile-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/></svg>
+      <span class="tile-label">Progress</span>
+    </button>
+    <button class="tile tile-settings" data-screen="settings" type="button">
+      <svg class="tile-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <span class="tile-label">Settings</span>
+    </button>
+  </div>
+
+  <div class="more-section">
+    <button class="more-toggle" id="more-toggle" type="button">
+      <span>&#9881; Quick settings</span>
+      <span class="chev">&#9660;</span>
+    </button>
+    <div class="more-body" id="more-body">
+
       <div class="card">
-        <h2>Account</h2>
-        <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
-          <div id="account-avatar" style="width:36px;height:36px;border-radius:50%;background:#4CAF50;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px;color:#fff;flex-shrink:0"></div>
-          <div>
-            <div id="account-email" style="color:#fff;font-weight:600;font-size:13px"></div>
-            <div id="account-tier" style="font-size:11px;color:#888"></div>
+        <h2>Language</h2>
+        <div class="form-group">
+          <label>Translate subtitles to</label>
+          <select id="lang-select">
+            <option value="ar">Arabic (&#1575;&#1604;&#1593;&#1585;&#1576;&#1610;&#1577;)</option>
+            <option value="de">German (Deutsch)</option>
+            <option value="es">Spanish (Espa&ntilde;ol)</option>
+            <option value="fr">French (Fran&ccedil;ais)</option>
+            <option value="hi">Hindi (&#2361;&#2367;&#2344;&#2381;&#2342;&#2368;)</option>
+            <option value="id">Indonesian (Bahasa Indonesia)</option>
+            <option value="ja">Japanese (&#26085;&#26412;&#35486;)</option>
+            <option value="ko">Korean (&#54620;&#44397;&#50612;)</option>
+            <option value="pt">Portuguese (Portugu&ecirc;s)</option>
+            <option value="ru">Russian (&#1056;&#1091;&#1089;&#1089;&#1082;&#1080;&#1081;)</option>
+            <option value="tr">Turkish (T&uuml;rk&ccedil;e)</option>
+            <option value="vi">Vietnamese (Ti&#7871;ng Vi&#7879;t)</option>
+            <option value="zh">Chinese (&#20013;&#25991;)</option>
+            <option value="en">English (no translation)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Subtitle Style</h2>
+        <div class="form-group">
+          <label>Theme</label>
+          <select id="sub-theme">
+            <option value="custom">Custom</option>
+            <option value="default">Default Dark</option>
+            <option value="glass">Minimal Glass</option>
+            <option value="neon">Neon Glow</option>
+            <option value="green">Subtle Green</option>
+            <option value="amber">Warm Amber</option>
+            <option value="clean">Clean White</option>
+            <option value="cinema">Cinema Black</option>
+            <option value="blue">Soft Blue</option>
+            <option value="red">Retro Red</option>
+            <option value="nobg">No Background</option>
+            <option value="sleek">Sleek Minimal</option>
+            <option value="ocean">Ocean Depths</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Font Family</label>
+          <select id="font-family">
+            <option value="">YouTube Default</option>
+            <option value="Arial">Arial</option>
+            <option value="'Times New Roman', serif">Times New Roman</option>
+            <option value="'Courier New', monospace">Courier New</option>
+            <option value="Georgia, serif">Georgia</option>
+            <option value="Verdana">Verdana</option>
+            <option value="Tajawal, sans-serif">Tajawal (Arabic)</option>
+            <option value="'Noto Sans Arabic', sans-serif">Noto Sans Arabic</option>
+            <option value="'Segoe UI', sans-serif">Segoe UI</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Font Size</label>
+          <div class="slider-row">
+            <input type="range" id="fontSize" min="12" max="32" value="18">
+            <span class="size-value" id="sizeDisplay">18</span>
           </div>
         </div>
-        <div id="account-sync-status" style="font-size:11px;color:#4CAF50;margin-bottom:10px">✓ Sync enabled</div>
-        <div id="account-upgrade" style="display:none;margin-bottom:12px">
-          <p style="font-size:11px;color:#888;margin-bottom:8px">Upgrade to unlock unlimited vocabulary, AI explanations, and more.</p>
-          <button class="btn btn-primary" id="btn-upgrade-pro" style="width:100%;margin-bottom:4px">Upgrade to Pro — $4.99/mo</button>
-          <button class="btn btn-primary" id="btn-upgrade-premium" style="width:100%">Upgrade to Premium — $9.99/mo</button>
+        <div class="form-group">
+          <label>Colors</label>
+          <div style="display:flex;gap:6px">
+            <input type="color" id="text-color" value="#ffffff">
+            <input type="color" id="bg-color" value="#080808">
+          </div>
         </div>
-        <div id="account-quota" style="font-size:11px;color:#888;margin-bottom:12px"></div>
-        <button class="btn btn-secondary" id="btn-logout" style="width:100%">Sign Out</button>
-        <div id="auth-message-in" style="font-size:11px;margin-top:8px;min-height:16px"></div>
+        <div class="form-group">
+          <label>Background Opacity</label>
+          <div class="slider-row">
+            <input type="range" id="bg-opacity" min="0" max="100" value="76">
+            <span class="size-value" id="opacityDisplay">76%</span>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Position</label>
+          <div class="slider-row">
+            <input type="range" id="sub-position" min="0" max="100" value="24">
+            <span class="size-value" id="positionDisplay">24px</span>
+          </div>
+        </div>
       </div>
+
+      <div class="card">
+        <h2>Subtitle Delay</h2>
+        <div class="form-group">
+          <label>Delay (ms)</label>
+          <div class="slider-row">
+            <input type="range" id="sub-delay" min="-3000" max="3000" value="0" step="100">
+            <span class="size-value" id="delayDisplay">0ms</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Subtitle Animation</h2>
+        <div class="form-group">
+          <label>Animation Type</label>
+          <select id="sub-animation">
+            <option value="fade">Fade</option>
+            <option value="slide-up">Slide Up</option>
+            <option value="slide-down">Slide Down</option>
+            <option value="scale">Scale</option>
+            <option value="none">None</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Speed (ms)</label>
+          <div class="slider-row">
+            <input type="range" id="sub-animation-speed" min="50" max="500" value="150" step="10">
+            <span class="size-value" id="animSpeedDisplay">150ms</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Read Aloud (TTS)</h2>
+        <div class="toggle-row" style="margin-bottom:8px">
+          <span style="font-size:11px;color:#aaa">Auto-read subtitles</span>
+          <div class="toggle" id="tts-toggle"></div>
+        </div>
+        <div class="form-group">
+          <label>Voice</label>
+          <select id="tts-voice"></select>
+        </div>
+        <div class="form-group">
+          <label>Rate</label>
+          <div class="slider-row">
+            <input type="range" id="tts-rate" min="5" max="20" value="10">
+            <span class="size-value" id="rateDisplay">1.0</span>
+          </div>
+        </div>
+        <button class="btn btn-secondary btn-block" id="test-tts" type="button">Test Voice</button>
+      </div>
+
+      <div class="card">
+        <h2>Anki Export</h2>
+        <p style="font-size:10px;color:#888;margin-bottom:6px">Export saved vocabulary to Anki via Anki-Connect (localhost:8765).</p>
+        <button class="btn btn-secondary btn-block" id="anki-export" type="button">Export to Anki</button>
+        <div class="anki-status" id="anki-status"></div>
+      </div>
+
+      <div class="card">
+        <h2>Account</h2>
+        <div id="account-logged-out">
+          <button class="btn btn-primary btn-block" id="btn-google-signin" type="button" style="display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:8px">
+            <svg width="14" height="14" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20H42V20H24v8h11.3c-1.1 3-3.2 5.6-5.9 7.2l.1.1 9.5 7.4.1-.1C42 39 44 33.4 44 27c0-1.1-.1-2.1-.4-3z"/><path fill="#FF3D00" d="M12 28.4l-.2-.1-9.4-7.3h.1C4.5 25.7 8.8 30 14 32.2c1.8.8 3.8 1.3 5.8 1.4l-7.8-5.2z"/><path fill="#4CAF50" d="M24 44c5.4 0 10.4-1.8 14.2-4.8l-9.5-7.4c-2.8 1.8-6.3 2.8-10.1 2.4l-7.8 5.2C13.5 42.2 18.5 44 24 44z"/><path fill="#1976D2" d="M10 24c0-1.6.3-3.2.8-4.7L10 19.2l-9.5-7.4C.2 14.7 0 17.8 0 21s.2 6.3.6 9.2L10 24z"/><path fill="#1976D2" d="M24 4c3.1 0 5.9 1.1 8.1 3.1l7.2-7.2C35.4-1.2 29.9-4 24-4 14.4-4 6.2 2.2 2.5 11.2l9.5 7.4C14.5 11.8 18.8 8 24 4z"/></svg>
+            Sign in with Google
+          </button>
+          <div class="form-group">
+            <label>Email</label>
+            <input type="text" id="auth-email" placeholder="your@email.com">
+          </div>
+          <div class="form-group">
+            <label>Password</label>
+            <input type="password" id="auth-password" placeholder="At least 6 characters">
+          </div>
+          <div style="display:flex;gap:6px">
+            <button class="btn btn-primary" id="btn-login" type="button" style="flex:1">Sign In</button>
+            <button class="btn btn-secondary" id="btn-signup" type="button" style="flex:1">Sign Up</button>
+          </div>
+          <div id="auth-message" class="auth-msg"></div>
+        </div>
+        <div id="account-logged-in" style="display:none">
+          <div style="font-size:12px;color:#fff;font-weight:600;margin-bottom:4px" id="account-email"></div>
+          <div style="font-size:10px;color:#888;margin-bottom:8px" id="account-tier">Cloud sync enabled</div>
+          <button class="btn btn-secondary btn-block" id="btn-logout" type="button">Sign Out</button>
+          <div id="auth-message-in" class="auth-msg"></div>
+        </div>
+      </div>
+
+      <div class="card about-row">
+        <span class="label">AraSub &mdash; Bilingual Subtitles</span>
+        <span class="size-value" id="version" style="font-size:10px">v1.2.0</span>
+      </div>
+
     </div>
   </div>
 
-<div class="tab-content" id="tab-settings">
-  <div class="card">
-    <h2>Language</h2>
-    <div class="form-group">
-      <label>Translate subtitles to</label>
-      <select id="lang-select">
-        <option value="ar">Arabic (العربية)</option>
-        <option value="de">German (Deutsch)</option>
-        <option value="es">Spanish (Español)</option>
-        <option value="fr">French (Français)</option>
-        <option value="hi">Hindi (हिन्दी)</option>
-        <option value="id">Indonesian (Bahasa Indonesia)</option>
-        <option value="ja">Japanese (日本語)</option>
-        <option value="ko">Korean (한국어)</option>
-        <option value="pt">Portuguese (Português)</option>
-        <option value="ru">Russian (Русский)</option>
-        <option value="tr">Turkish (Türkçe)</option>
-        <option value="vi">Vietnamese (Tiếng Việt)</option>
-        <option value="zh">Chinese (中文)</option>
-        <option value="en">English (no translation)</option>
-      </select>
-    </div>
+  <div class="error-bar" id="error-bar">
+    <div class="error-summary" id="error-summary"></div>
+    <div class="error-list" id="error-list"></div>
   </div>
 
-  <div class="card promo-card" id="promo-card" style="display:none;border-color:#4CAF50;background:#1a2a1a">
-    <div style="display:flex;align-items:center;gap:10px">
-      <svg width="28" height="28" viewBox="0 0 100 100" fill="none">
-        <rect width="100" height="100" rx="20" fill="#4CAF50"/>
-        <text x="50" y="66" font-size="44" font-weight="bold" fill="#fff" font-family="sans-serif" text-anchor="middle">S</text>
-      </svg>
-      <div>
-        <div style="color:#fff;font-weight:700;font-size:13px">You've watched <span id="promo-count">0</span> videos!</div>
-        <div style="color:#aaa;font-size:11px;margin-top:2px">Support the creator of AraSub</div>
-      </div>
-    </div>
-    <a href="https://www.youtube.com/@sarok_ibnx?sub_confirmation=1" target="_blank" class="btn btn-primary" style="display:block;text-align:center;margin-top:8px;text-decoration:none">Subscribe to @sarok_ibnx 🎬</a>
-    <div style="color:#666;font-size:10px;margin-top:6px;text-align:center">Promo shows every 50 videos</div>
-  </div>
+  <div class="save-toast" id="toast">&#10003; Saved</div>
 
-  <div class="card">
-    <h2>Subtitle Style</h2>
-    <div class="form-group">
-      <label>Theme</label>
-      <select id="sub-theme">
-        <option value="custom">Custom</option>
-        <option value="default">Default Dark</option>
-        <option value="glass">Minimal Glass</option>
-        <option value="neon">Neon Glow</option>
-        <option value="green">Subtle Green</option>
-        <option value="amber">Warm Amber</option>
-        <option value="clean">Clean White</option>
-        <option value="cinema">Cinema Black</option>
-        <option value="blue">Soft Blue</option>
-        <option value="red">Retro Red</option>
-        <option value="nobg">No Background</option>
-        <option value="sleek">Sleek Minimal</option>
-        <option value="ocean">Ocean Depths</option>
-      </select>
-    </div>
-    <div class="form-group">
-      <label>Font Family</label>
-      <select id="font-family">
-        <option value="">YouTube Default</option>
-        <option value="Arial">Arial</option>
-        <option value="'Times New Roman', serif">Times New Roman</option>
-        <option value="'Courier New', monospace">Courier New</option>
-        <option value="Georgia, serif">Georgia</option>
-        <option value="Verdana">Verdana</option>
-        <option value="Tajawal, sans-serif">Tajawal (Arabic)</option>
-        <option value="'Noto Sans Arabic', sans-serif">Noto Sans Arabic</option>
-        <option value="'Segoe UI', sans-serif">Segoe UI</option>
-      </select>
-    </div>
-    <div class="form-group">
-      <label>Font Size</label>
-      <div class="slider-row">
-        <input type="range" id="fontSize" min="12" max="32" value="18">
-        <span class="size-value" id="sizeDisplay">18</span>
-      </div>
-    </div>
-    <div class="form-group">
-      <label>Text Color</label>
-      <div style="display:flex;gap:8px">
-        <input type="color" id="text-color" value="#ffffff" style="flex:1;height:32px;border:none;border-radius:4px;background:transparent;cursor:pointer">
-        <input type="color" id="bg-color" value="#080808" style="flex:1;height:32px;border:none;border-radius:4px;background:transparent;cursor:pointer">
-      </div>
-      <div style="display:flex;justify-content:space-between;font-size:10px;color:#666;margin-top:2px">
-        <span>Text color</span>
-        <span>Background color</span>
-      </div>
-    </div>
-    <div class="form-group">
-      <label>Background Opacity</label>
-      <div class="slider-row">
-        <input type="range" id="bg-opacity" min="0" max="100" value="76">
-        <span class="size-value" id="opacityDisplay">76%</span>
-      </div>
-    </div>
-    <div class="form-group">
-      <label>Position (bottom offset)</label>
-      <div class="slider-row">
-        <input type="range" id="sub-position" min="0" max="100" value="24">
-        <span class="size-value" id="positionDisplay">24px</span>
-      </div>
-    </div>
-  </div>
-
-  <div class="card">
-    <h2>Subtitle Delay</h2>
-    <div class="form-group">
-      <label>Delay (ms, negative = earlier)</label>
-      <div class="slider-row">
-        <input type="range" id="sub-delay" min="-3000" max="3000" value="0" step="100">
-        <span class="size-value" id="delayDisplay">0ms</span>
-      </div>
-    </div>
-  </div>
-
-  <div class="card">
-    <h2>Subtitle Animation</h2>
-    <div class="form-group">
-      <label>Animation Type</label>
-      <select id="sub-animation">
-        <option value="fade">Fade</option>
-        <option value="slide-up">Slide Up</option>
-        <option value="slide-down">Slide Down</option>
-        <option value="scale">Scale</option>
-        <option value="none">None</option>
-      </select>
-    </div>
-    <div class="form-group">
-      <label>Speed (ms)</label>
-      <div class="slider-row">
-        <input type="range" id="sub-animation-speed" min="50" max="500" value="150" step="10">
-        <span class="size-value" id="animSpeedDisplay">150ms</span>
-      </div>
-    </div>
-  </div>
-
-  <div class="card">
-    <h2>Read Aloud (TTS)</h2>
-    <p style="font-size:11px;color:#888;margin-bottom:8px">Automatically read subtitles aloud using your browser's TTS.</p>
-    <div class="toggle-row">
-      <span style="font-size:12px;color:#aaa">Auto-read subtitles</span>
-      <div class="toggle" id="tts-toggle"></div>
-    </div>
-    <div class="form-group" style="margin-top:10px">
-      <label>Voice</label>
-      <select id="tts-voice" style="width:100%"></select>
-    </div>
-    <div class="form-group">
-      <label>Rate</label>
-      <div class="slider-row">
-        <input type="range" id="tts-rate" min="5" max="20" value="10">
-        <span class="size-value" id="rateDisplay">1.0</span>
-      </div>
-    </div>
-    <button class="btn btn-secondary" id="test-tts" style="width:100%">Test Voice</button>
-  </div>
-
-  <div class="card" id="groq-status-card">
-    <h2>AI Features</h2>
-    <p style="font-size:12px;color:#4CAF50;margin-bottom:4px">✓ AI explanations and training are active</p>
-    <p style="font-size:11px;color:#888">Powered by Groq AI — no API key needed</p>
-  </div>
-
-  <div class="card">
-    <h2>Anki Export</h2>
-    <p style="font-size:11px;color:#888;margin-bottom:8px">Export saved vocabulary to Anki via Anki-Connect (localhost:8765).</p>
-    <button class="btn btn-secondary" id="anki-export" style="width:100%">Export to Anki</button>
-    <div class="anki-status" id="anki-status"></div>
-  </div>
-
-  <div class="card">
-    <div class="about-row">
-      <span class="name">AraSub — Bilingual Subtitles</span>
-      <span class="size-value" id="version" style="font-size:11px">v1.0.0</span>
-    </div>
-  </div>
-</div>
-
-<div class="error-bar" id="error-bar">
-  <div class="error-summary" id="error-summary"></div>
-  <div class="error-list" id="error-list"></div>
-</div>
-
-<div class="save-toast" id="toast">✓ Saved</div>
-
-<script src="popup.js"></script>
+  <script src="popup.js"></script>
 </body>
 </html>
