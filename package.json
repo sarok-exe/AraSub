@@ -1,13 +1,9 @@
 {
   "name": "arasub",
-  "version": "1.2.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "Bilingual subtitles for YouTube",
+  "description": "Bilingual YouTube subtitles. Quiz, SRT download, native-language skip.",
   "scripts": {
-    "build": "node scripts/build.js",
-    "clean": "rm -rf dist"
-  },
-  "devDependencies": {
-    "javascript-obfuscator": "^4.1.1"
+    "package": "node scripts/package.js"
   }
 }

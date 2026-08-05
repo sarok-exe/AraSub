@@ -1,35 +1,41 @@
 {
-   "action": {
-      "default_icon": {
-         "128": "assets/icons/logo-128.png",
-         "16": "assets/icons/logo-16.png",
-         "48": "assets/icons/logo-48.png"
-      },
-      "default_popup": "src/popup/popup.html"
-   },
-   "background": {
-      "service_worker": "src/background/background.js",
-      "type": "module"
-   },
-   "content_scripts": [ {
-      "js": [ "src/content/content-isolated.js" ],
-      "matches": [ "https://www.youtube.com/*" ],
-      "run_at": "document_start"
-   } ],
-   "description": "Bilingual subtitles for YouTube. Learn any language with translated subtitles, AI explanations, and Anki export.",
-   "host_permissions": [ "https://www.youtube.com/*", "https://translate.googleapis.com/*", "https://api.mymemory.translated.net/*", "https://api.dictionaryapi.dev/*", "https://en.wiktionary.org/*", "https://youtubetranscript.com/*", "https://api.groq.com/*", "https://identitytoolkit.googleapis.com/*", "https://securetoken.googleapis.com/*", "https://apis.google.com/*", "https://arasub.pages.dev/*" ],
-   "content_security_policy": { "extension_pages": "script-src 'self'; object-src 'self'" },
-   "icons": {
-      "128": "assets/icons/logo-128.png",
+  "manifest_version": 3,
+  "name": "AraSub — Bilingual Subtitles",
+  "version": "2.0.0",
+  "description": "Bilingual YouTube subtitles. Quiz, SRT download, native-language skip.",
+  "action": {
+    "default_icon": {
       "16": "assets/icons/logo-16.png",
-      "48": "assets/icons/logo-48.png"
-   },
-   "manifest_version": 3,
-   "name": "AraSub — Bilingual Subtitles",
-   "permissions": [ "storage", "activeTab" ],
-   "version": "1.2.0",
-   "web_accessible_resources": [ {
-      "matches": [ "https://www.youtube.com/*" ],
-      "resources": [ "src/content/content-main.js", "src/training/training.html" ]
-   } ]
+      "48": "assets/icons/logo-48.png",
+      "128": "assets/icons/logo-128.png"
+    },
+    "default_popup": "src/popup/popup.html"
+  },
+  "icons": {
+    "16": "assets/icons/logo-16.png",
+    "48": "assets/icons/logo-48.png",
+    "128": "assets/icons/logo-128.png"
+  },
+  "background": {
+    "service_worker": "src/background/background.js"
+  },
+  "content_scripts": [
+    {
+      "js": ["src/content/lens-api.js", "src/content/content-isolated.js"],
+      "matches": ["https://www.youtube.com/*"],
+      "run_at": "document_start"
+    }
+  ],
+  "permissions": ["storage", "downloads"],
+  "host_permissions": [
+    "https://www.youtube.com/*",
+    "https://translate.googleapis.com/*",
+    "https://lensfrontend-pa.googleapis.com/*"
+  ],
+  "web_accessible_resources": [
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "resources": ["src/content/content-main.js"]
+    }
+  ]
 }

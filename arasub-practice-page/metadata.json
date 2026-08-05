@@ -1,6 +1,0 @@
-{
-  "name": "AraSub Practice Page",
-  "description": "A Duolingo-style vocabulary training and practice page for the AraSub Chrome extension using AI-generated quizzes.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}

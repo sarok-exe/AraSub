@@ -1,524 +1,357 @@
-// --- Structured Error System ---
-function Err(code, message, context, data) {
-  const err = {
-    type: "ARA_ERROR",
-    code: code,
-    message: message,
-    context: context || "popup.unknown",
-    timestamp: Date.now(),
-    data: data || null
-  };
-  console.warn(`[${err.context}] ${err.code}: ${err.message}`, data || "");
-  _pushError(err);
-  return err;
+const LANGS = [
+  ["ar", "Arabic"],
+  ["en", "English"],
+  ["es", "Spanish"],
+  ["fr", "French"],
+  ["de", "German"],
+  ["ja", "Japanese"],
+  ["ko", "Korean"],
+  ["pt", "Portuguese"],
+  ["ru", "Russian"],
+  ["tr", "Turkish"],
+  ["zh", "Chinese"],
+  ["hi", "Hindi"],
+  ["id", "Indonesian"],
+  ["vi", "Vietnamese"],
+  ["it", "Italian"],
+  ["nl", "Dutch"],
+  ["pl", "Polish"],
+  ["sv", "Swedish"],
+  ["th", "Thai"],
+  ["he", "Hebrew"],
+  ["fa", "Persian"],
+  ["ur", "Urdu"],
+  ["bn", "Bengali"],
+  ["ta", "Tamil"],
+  ["uk", "Ukrainian"],
+  ["cs", "Czech"],
+  ["el", "Greek"],
+  ["fi", "Finnish"],
+  ["no", "Norwegian"],
+  ["da", "Danish"],
+  ["ro", "Romanian"],
+  ["hu", "Hungarian"],
+];
+
+const $ = (id) => document.getElementById(id);
+
+function showToast(msg, isError) {
+  const t = $("toast");
+  if (!t) return;
+  t.textContent = msg;
+  t.className = "toast" + (isError ? " error" : "");
+  t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 1400);
 }
 
-function _pushError(err) {
-  const ctx = err.context.split(".")[1] || err.context;
-  const msg = err.code + ": " + err.message;
-  _errors.push({ ctx, msg, time: new Date().toLocaleTimeString() });
-  const bar = document.getElementById('error-bar');
-  const sum = document.getElementById('error-summary');
-  const list = document.getElementById('error-list');
-  if (!bar || !sum || !list) return;
-  bar.classList.add('has-errors');
-  sum.textContent = '\u26A0 ' + _errors.length + ' error' + (_errors.length > 1 ? 's' : '');
-  list.innerHTML = _errors.map(e => '<div class="error-item"><span class="ctx">[' + e.ctx + ']</span> <span class="msg">' + escapeHtml(e.msg) + '</span> <span class="time">' + e.time + '</span></div>').join('');
+function fillSelect(sel, current, withAuto) {
+  if (!sel) return;
+  sel.innerHTML = "";
+  if (withAuto) {
+    const a = document.createElement("option");
+    a.value = "auto";
+    a.textContent = "Auto-detect";
+    sel.appendChild(a);
+  }
+  for (const [code, name] of LANGS) {
+    const o = document.createElement("option");
+    o.value = code;
+    o.textContent = name;
+    sel.appendChild(o);
+  }
+  if (current) sel.value = current;
 }
 
-function escapeHtml(t) {
-  return t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+function save(key, val) {
+  chrome.storage.local.set({ [key]: val });
 }
 
-const _errors = [];
-const toast = document.getElementById('toast');
-
-function saveSetting(key, val) {
-  chrome.storage.local.set({ [key]: val }).catch((e) => {
-    Err("SAVE_SETTING_FAILED", e?.message || "Could not save setting", "popup.saveSetting", { key, val });
-  });
-  showToast("\u2713 Saved");
+async function getActiveTab() {
+  const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+  return tabs[0] || null;
 }
 
-function notifyStyleChange() {
-  chrome.tabs.query({ url: "*://www.youtube.com/*" }, (tabs) => {
-    for (const tab of tabs)
-      chrome.tabs.sendMessage(tab.id, { type: "STYLE_CHANGED" }).catch((e) => {
-        Err("STYLE_NOTIFY_FAILED", e?.message || "Could not notify tab", "popup.notifyStyleChange");
-      });
-  });
-}
-
-function logError(ctx, err) {
-  return Err("POPUP_ERROR", err?.message || String(err || "unknown"), "popup." + ctx);
-}
-
-document.getElementById('error-bar')?.addEventListener('click', function() {
-  const list = document.getElementById('error-list');
-  if (list) list.classList.toggle('open');
-});
-
-function showToast(msg) {
-  if (!toast) return;
+async function sendToActive(type, payload) {
+  const tab = await getActiveTab();
+  if (!tab || !tab.url || !tab.url.startsWith("https://www.youtube.com/")) return null;
   try {
-    toast.textContent = msg;
-    toast.className = "save-toast" + (msg !== "\u2713 Saved" && msg ? " error" : "");
-    toast.classList.add('show');
-    setTimeout(() => toast.classList.remove('show'), 1200);
-  } catch (e) { Err("TOAST_FAILED", e?.message || "Toast error", "popup.showToast"); }
-}
-
-// --- Tile grid (Win8 Start Menu style) ---
-function initTiles() {
-  const SERVER = "https://arasub.pages.dev";
-  document.querySelectorAll('.tile').forEach((tile) => {
-    tile.addEventListener('click', async () => {
-      const screen = tile.dataset.screen || 'home';
-      const { authToken } = await chrome.storage.local.get('authToken');
-      const url = authToken
-        ? `${SERVER}/?ext_screen=${screen}&token=${encodeURIComponent(authToken)}`
-        : `${SERVER}/?ext_screen=${screen}&ext_auth=true`;
-      chrome.tabs.create({ url });
-    });
-  });
-}
-
-// --- Quick settings collapse toggle ---
-function initMoreToggle() {
-  const btn = document.getElementById('more-toggle');
-  const body = document.getElementById('more-body');
-  if (!btn || !body) return;
-  btn.addEventListener('click', () => {
-    const open = body.classList.toggle('open');
-    btn.classList.toggle('open', open);
-  });
-}
-
-// --- Firebase Auth ---
-const FIREBASE_API_KEY = "AIzaSyBoAtpKSU4VNISTfMa06jyKKdTUJxbzrX0";
-const AUTH_BASE = "https://identitytoolkit.googleapis.com/v1";
-const EXT_AUTH_URL = "https://arasub.pages.dev/?ext_auth=true";
-
-async function firebaseRequest(endpoint, body) {
-  const res = await fetch(`${AUTH_BASE}/${endpoint}?key=${FIREBASE_API_KEY}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error?.message || data.error || "Request failed");
-  return data;
-}
-
-async function handleEmailSignUp() {
-  const email = document.getElementById('auth-email')?.value?.trim();
-  const password = document.getElementById('auth-password')?.value;
-  if (!email || !password) { authMessage('Please fill in email and password', true); return; }
-  if (password.length < 6) { authMessage('Password must be at least 6 characters', true); return; }
-  authMessage('Creating account...');
-  try {
-    const data = await firebaseRequest("accounts:signUp", { email, password, returnSecureToken: true });
-    const idToken = data.idToken;
-    const firebaseUid = data.localId;
-    const userEmail = data.email;
-    chrome.runtime.sendMessage({ type: "LOGIN", payload: { token: idToken, firebaseUid, email: userEmail } }, () => {
-      authMessage('Account created! Welcome ' + userEmail);
-      setTimeout(refreshAccount, 500);
-    });
-  } catch (e) {
-    authMessage(e.message, true);
-    Err("FIREBASE_SIGNUP_FAILED", e.message, "popup.auth");
+    return await chrome.tabs.sendMessage(tab.id, { type, ...(payload || {}) });
+  } catch {
+    return null;
   }
 }
 
-async function handleEmailSignIn() {
-  const email = document.getElementById('auth-email')?.value?.trim();
-  const password = document.getElementById('auth-password')?.value;
-  if (!email || !password) { authMessage('Please fill in email and password', true); return; }
-  authMessage('Signing in...');
-  try {
-    const data = await firebaseRequest("accounts:signInWithPassword", { email, password, returnSecureToken: true });
-    const idToken = data.idToken;
-    const firebaseUid = data.localId;
-    const userEmail = data.email;
-    chrome.runtime.sendMessage({ type: "LOGIN", payload: { token: idToken, firebaseUid, email: userEmail } }, () => {
-      authMessage('Signed in as ' + userEmail);
-      setTimeout(refreshAccount, 500);
-    });
-  } catch (e) {
-    authMessage(e.message, true);
-    Err("FIREBASE_SIGNIN_FAILED", e.message, "popup.auth");
-  }
+async function requestCues() {
+  return await sendToActive("__ARA_REQUEST_CUES__");
 }
 
-let googleAuthTabId = null;
-let googleAuthPoll = null;
+function formatSrtTime(sec) {
+  if (!isFinite(sec) || sec < 0) sec = 0;
+  const ms = Math.round(sec * 1000);
+  const h = String(Math.floor(ms / 3600000)).padStart(2, "0");
+  const m = String(Math.floor((ms % 3600000) / 60000)).padStart(2, "0");
+  const s = String(Math.floor((ms % 60000) / 1000)).padStart(2, "0");
+  const milli = String(ms % 1000).padStart(3, "0");
+  return `${h}:${m}:${s},${milli}`;
+}
 
-async function handleGoogleSignIn() {
-  const tab = await chrome.tabs.create({ url: EXT_AUTH_URL });
-  googleAuthTabId = tab.id;
-  authMessage('Waiting for Google sign-in...');
-  document.getElementById('btn-google-signin').disabled = true;
-  googleAuthPoll = setInterval(async () => {
-    try {
-      const t = await chrome.tabs.get(googleAuthTabId);
-      if (!t || !t.url) { clearGoogleAuthPoll(); return; }
-      const url = new URL(t.url);
-      if (url.hash && url.hash.startsWith('#token=')) {
-        const token = decodeURIComponent(url.hash.slice(7));
-        const email = url.searchParams.get('email') || '';
-        const firebaseUid = url.searchParams.get('uid') || '';
-        clearGoogleAuthPoll();
-        chrome.tabs.remove(googleAuthTabId);
-        googleAuthTabId = null;
-        document.getElementById('btn-google-signin').disabled = false;
-        chrome.runtime.sendMessage({ type: "LOGIN", payload: { token, firebaseUid, email } }, () => {
-          authMessage('Signed in with Google');
-          setTimeout(refreshAccount, 500);
-        });
+function buildSrt(cues) {
+  return cues.map((c, i) => `${i + 1}\n${formatSrtTime(c.start)} --> ${formatSrtTime(c.end)}\n${c.text}\n`).join("\n");
+}
+
+function buildVtt(cues) {
+  const body = cues.map((c) => `${formatSrtTime(c.start).replace(",", ".")} --> ${formatSrtTime(c.end).replace(",", ".")}\n${c.text}`).join("\n\n");
+  return `WEBVTT\n\n${body}\n`;
+}
+
+function sanitize(name) {
+  return String(name || "subtitles").replace(/[\\/:*?"<>|]+/g, "_").slice(0, 80);
+}
+
+async function downloadSubs(format) {
+  const resp = await requestCues();
+  if (!resp || !resp.cues || resp.cues.length === 0) {
+    showToast("Open a YouTube video first", true);
+    return;
+  }
+  const text = format === "vtt" ? buildVtt(resp.cues) : buildSrt(resp.cues);
+  const dataUrl = "data:text/" + format + ";charset=utf-8," + encodeURIComponent(text);
+  const filename = `${sanitize(resp.title)}-${resp.lang || "subs"}.${format}`;
+  chrome.downloads.download({ url: dataUrl, filename, saveAs: false }, (id) => {
+    if (chrome.runtime.lastError) showToast("Download failed", true);
+    else showToast("Downloaded " + filename);
+  });
+}
+
+async function loadStats() {
+  return new Promise((resolve) => {
+    chrome.runtime.sendMessage({ type: "GET_STATS" }, (resp) => {
+      if (resp && resp.success) {
+        const d = resp.data;
+        $("stat-vocab").textContent = d.vocabCount;
+        $("stat-streak").textContent = d.streak?.count || 0;
+        $("stat-today").textContent = `${d.todayRight}/${d.todayRight + d.todayWrong}`;
       }
-    } catch (e) { /* ignore polling errors */ }
-  }, 800);
-}
-
-function clearGoogleAuthPoll() {
-  if (googleAuthPoll) {
-    clearInterval(googleAuthPoll);
-    googleAuthPoll = null;
-  }
-  document.getElementById('btn-google-signin').disabled = false;
-  googleAuthTabId = null;
-}
-
-function refreshAccount() {
-  chrome.runtime.sendMessage({ type: "GET_AUTH_STATUS" }, (resp) => {
-    const loggedOut = document.getElementById('account-logged-out');
-    const loggedIn = document.getElementById('account-logged-in');
-    if (!loggedOut || !loggedIn) return;
-    if (resp && resp.success && resp.loggedIn) {
-      loggedOut.style.display = 'none';
-      loggedIn.style.display = 'block';
-      const emailEl = document.getElementById('account-email');
-      if (emailEl) emailEl.textContent = resp.email || 'Signed in';
-      const tierEl = document.getElementById('account-tier');
-      if (tierEl) tierEl.textContent = 'Cloud sync enabled';
-    } else {
-      loggedOut.style.display = 'block';
-      loggedIn.style.display = 'none';
-    }
+      resolve(resp);
+    });
   });
 }
 
-function authMessage(msg, isError) {
-  const el = document.getElementById('auth-message');
-  if (el) { el.textContent = msg; el.style.color = isError ? '#ef5350' : '#4CAF50'; }
-}
-
-function authMessageIn(msg, isError) {
-  const el = document.getElementById('auth-message-in');
-  if (el) { el.textContent = msg; el.style.color = isError ? '#ef5350' : '#4CAF50'; }
-}
-
-(function initPopup() {
-  try {
-    const verEl = document.getElementById('version');
-    if (verEl) verEl.textContent = 'v' + (chrome.runtime.getManifest().version || '1.2.0');
-  } catch (e) { Err("INIT_VERSION_FAILED", e?.message || "Version display error", "popup.initPopup"); }
-
-  // Win8 tile grid + collapsible quick settings
-  initTiles();
-  initMoreToggle();
-
-  // Refresh account state on popup open
-  refreshAccount();
-
-  // Extension toggle (on/off)
-  const extToggle = document.getElementById('extension-toggle');
-  if (extToggle) {
-    chrome.storage.local.get('enabled', (r) => {
-      const enabled = r.enabled !== false;
-      extToggle.classList.toggle('on', enabled);
-    });
-    extToggle.addEventListener('click', () => {
-      const on = extToggle.classList.toggle('on');
-      chrome.storage.local.set({ enabled: on }, () => {
-        showToast(on ? "AraSub enabled" : "AraSub disabled");
-        chrome.tabs.query({ url: "*://www.youtube.com/*" }, (tabs) => {
-          for (const tab of tabs) {
-            chrome.tabs.sendMessage(tab.id, { type: "STYLE_CHANGED" }).catch((e) => {
-              Err("TOGGLE_NOTIFY_FAILED", e?.message || "Could not toggle", "popup.initPopup.toggle");
-            });
-          }
-        });
-      });
-    });
-  }
-
-  // Language selector with source-language restriction
-  const langSelect = document.getElementById('lang-select');
-  if (langSelect) {
-    chrome.storage.sync.get("targetLanguage", (r) => {
-      if (r.targetLanguage) langSelect.value = r.targetLanguage;
-    });
-    chrome.storage.local.get("sourceLanguage", (r) => {
-      const srcLang = r.sourceLanguage || "en";
-      applyLangRestriction(langSelect, srcLang);
-    });
-    langSelect.addEventListener('change', () => {
-      chrome.storage.sync.set({ targetLanguage: langSelect.value }, () => {
-        showToast("\u2713 Saved");
-        chrome.storage.local.get("sourceLanguage", (r) => {
-          const srcLang = r.sourceLanguage || "en";
-          chrome.tabs.query({ url: "*://www.youtube.com/*" }, (tabs) => {
-            for (const tab of tabs) {
-              chrome.tabs.sendMessage(tab.id, { type: "LANG_CHANGED", lang: langSelect.value, sourceLang: srcLang }).catch((e) => {
-                Err("LANG_NOTIFY_FAILED", e?.message || "Could not notify language change", "popup.initPopup.langChange");
-              });
-            }
+async function loadVocab() {
+  return new Promise((resolve) => {
+    chrome.runtime.sendMessage({ type: "GET_VOCAB" }, (resp) => {
+      const list = (resp && resp.success) ? (resp.data.vocab || []) : [];
+      const box = $("vocab-list");
+      if (!box) return;
+      if (list.length === 0) {
+        box.innerHTML = '<div class="empty-vocab">No saved words yet. Click a word in the subtitles to save.</div>';
+        box.style.display = "block";
+        return resolve(list);
+      }
+      box.innerHTML = list.slice(-50).reverse().map((v) => `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid #1f1f1f;font-size:12px">
+          <span>${escapeHtml(v.word)} <span style="color:#666;font-size:10px">×${v.seenCount || 1}</span></span>
+          <button class="btn btn-secondary" data-word="${escapeHtml(v.word)}" style="padding:3px 8px;font-size:10px">×</button>
+        </div>
+      `).join("");
+      box.style.display = "block";
+      box.querySelectorAll("button[data-word]").forEach((b) => {
+        b.addEventListener("click", () => {
+          chrome.runtime.sendMessage({ type: "REMOVE_WORD", payload: { word: b.dataset.word } }, () => {
+            loadVocab();
+            loadStats();
+            showToast("Removed");
           });
         });
       });
-    });
-  }
-
-  // Auth buttons
-  document.getElementById('btn-login')?.addEventListener('click', handleEmailSignIn);
-  document.getElementById('btn-signup')?.addEventListener('click', handleEmailSignUp);
-  document.getElementById('btn-google-signin')?.addEventListener('click', handleGoogleSignIn);
-  document.getElementById('btn-logout')?.addEventListener('click', () => {
-    chrome.runtime.sendMessage({ type: "LOGOUT" }, () => {
-      authMessageIn('Signed out');
-      refreshAccount();
+      resolve(list);
     });
   });
-
-  // Anki export
-  const ankiBtn = document.getElementById('anki-export');
-  const ankiStatus = document.getElementById('anki-status');
-  if (ankiBtn && ankiStatus) {
-    ankiBtn.addEventListener('click', async () => {
-      ankiStatus.className = "anki-status";
-      ankiStatus.textContent = "Fetching vocabulary...";
-      try {
-        const resp = await chrome.runtime.sendMessage({ type: "GET_VOCAB" });
-        if (!resp.success || !resp.data.vocab.length) {
-          ankiStatus.textContent = "No vocabulary to export. Save words first.";
-          ankiStatus.classList.add("error");
-          return;
-        }
-        ankiStatus.textContent = "Creating Anki cards...";
-        let created = 0, failed = 0;
-        for (const v of resp.data.vocab) {
-          try {
-            const fe = await fetch("http://127.0.0.1:8765", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                action: "addNote",
-                version: 6,
-                params: {
-                  note: {
-                    deckName: "AraSub",
-                    modelName: "Basic",
-                    fields: { Front: v.word, Back: v.word + "\n\n(added: " + new Date(v.added).toLocaleDateString() + ")" },
-                    tags: ["AraSub"],
-                  },
-                },
-              }),
-            });
-            const result = await fe.json();
-            result.error ? failed++ : created++;
-          } catch (e) {
-            failed++;
-          }
-        }
-        if (created > 0) {
-          ankiStatus.textContent = "\u2713 Created " + created + " cards in Anki (Deck: AraSub)";
-          ankiStatus.classList.add("success");
-          if (failed > 0) ankiStatus.textContent += " (" + failed + " failed)";
-        } else {
-          ankiStatus.textContent = "Failed. Is Anki running with Anki-Connect plugin?";
-          ankiStatus.classList.add("error");
-          Err("ANKI_EXPORT_FAILED", "All cards failed. Is Anki running?", "popup.ankiExport");
-        }
-      } catch (e) {
-        ankiStatus.textContent = "Error: " + (e.message || "Could not connect to Anki");
-        ankiStatus.classList.add("error");
-        Err("ANKI_CONNECT_FAILED", e.message || "Could not connect to Anki", "popup.ankiExport");
-      }
-    });
-  }
-
-  // Subtitle controls
-  function setupSlider(id, displayId, settingKey, formatFn, clearThemeOnChange) {
-    const slider = document.getElementById(id);
-    const display = document.getElementById(displayId);
-    if (!slider || !display) return;
-    chrome.storage.local.get(settingKey, (r) => {
-      const val = r[settingKey] ?? slider.defaultValue ?? slider.value;
-      slider.value = val;
-      display.textContent = formatFn ? formatFn(val) : val;
-    });
-    slider.addEventListener('input', () => {
-      const val = slider.value;
-      display.textContent = formatFn ? formatFn(val) : val;
-      saveSetting(settingKey, parseFloat(val));
-      if (clearThemeOnChange !== false) clearTheme();
-      notifyStyleChange();
-    });
-  }
-  setupSlider('fontSize', 'sizeDisplay', 'subtitleFontSize', (v) => v + 'px');
-  setupSlider('bg-opacity', 'opacityDisplay', 'bgOpacity', (v) => v + '%');
-  setupSlider('sub-position', 'positionDisplay', 'subPosition', (v) => v + 'px');
-  setupSlider('sub-delay', 'delayDisplay', 'subDelay', (v) => v + 'ms', false);
-  setupSlider('tts-rate', 'rateDisplay', 'ttsRate', (v) => (v / 10).toFixed(1));
-
-  const THEMES = {
-    default: { name: "Default Dark", bgColor: "#080808", bgOpacity: 76, textColor: "#ffffff", border: "none", borderRadius: "8px", boxShadow: "0 2px 8px rgba(0,0,0,0.35)" },
-    glass: { name: "Minimal Glass", bgColor: "#000000", bgOpacity: 35, textColor: "#ffffff", border: "1px solid rgba(255,255,255,0.12)", borderRadius: "10px", boxShadow: "0 4px 16px rgba(0,0,0,0.25)" },
-    neon: { name: "Neon Glow", bgColor: "#080808", bgOpacity: 80, textColor: "#ffffff", border: "2px solid #4FC3F7", borderRadius: "8px", boxShadow: "0 0 12px rgba(79,195,247,0.3)" },
-    green: { name: "Subtle Green", bgColor: "#0a0f0a", bgOpacity: 78, textColor: "#ffffff", border: "2px solid #4CAF50", borderRadius: "6px", boxShadow: "0 2px 8px rgba(76,175,80,0.15)" },
-    amber: { name: "Warm Amber", bgColor: "#1a0f00", bgOpacity: 78, textColor: "#ffffff", border: "2px solid #FFB300", borderRadius: "8px", boxShadow: "0 2px 8px rgba(255,179,0,0.15)" },
-    clean: { name: "Clean White", bgColor: "#ffffff", bgOpacity: 90, textColor: "#1a1a1a", border: "1px solid #cccccc", borderRadius: "8px", boxShadow: "0 2px 8px rgba(0,0,0,0.1)" },
-    cinema: { name: "Cinema Black", bgColor: "#000000", bgOpacity: 90, textColor: "#ffffff", border: "1px solid #2a2a2a", borderRadius: "4px", boxShadow: "none" },
-    blue: { name: "Soft Blue", bgColor: "#001428", bgOpacity: 75, textColor: "#ffffff", border: "2px solid #42A5F5", borderRadius: "8px", boxShadow: "0 2px 8px rgba(66,165,245,0.15)" },
-    red: { name: "Retro Red", bgColor: "#1a0000", bgOpacity: 78, textColor: "#ffffff", border: "2px solid #EF5350", borderRadius: "8px", boxShadow: "0 2px 8px rgba(239,83,80,0.15)" },
-    nobg: { name: "No Background", bgColor: "#000000", bgOpacity: 0, textColor: "#ffffff", border: "none", borderRadius: "0px", boxShadow: "none" },
-    sleek: { name: "Sleek Minimal", bgColor: "#080808", bgOpacity: 60, textColor: "#ffffff", border: "1px solid rgba(255,255,255,0.08)", borderRadius: "12px", boxShadow: "0 4px 12px rgba(0,0,0,0.3)" },
-    ocean: { name: "Ocean Depths", bgColor: "#001a1a", bgOpacity: 78, textColor: "#ffffff", border: "2px solid #26A69A", borderRadius: "8px", boxShadow: "0 2px 8px rgba(26,166,154,0.15)" },
-  };
-
-  function applyTheme(themeId) {
-    const t = THEMES[themeId];
-    if (!t) return;
-    const textColor = document.getElementById('text-color');
-    const bgColor = document.getElementById('bg-color');
-    const bgOpacitySlider = document.getElementById('bg-opacity');
-    const opacityDisplay = document.getElementById('opacityDisplay');
-    if (textColor) { textColor.value = t.textColor; saveSetting('textColor', t.textColor); }
-    if (bgColor) { bgColor.value = t.bgColor; saveSetting('bgColor', t.bgColor); }
-    if (bgOpacitySlider) { bgOpacitySlider.value = t.bgOpacity; if (opacityDisplay) opacityDisplay.textContent = t.bgOpacity + '%'; saveSetting('bgOpacity', t.bgOpacity); }
-    saveSetting('subBorder', t.border);
-    saveSetting('subBorderRadius', t.borderRadius);
-    saveSetting('subBoxShadow', t.boxShadow);
-    saveSetting('subTheme', themeId);
-    notifyStyleChange();
-  }
-
-  function clearTheme() {
-    saveSetting('subTheme', 'custom');
-    const themeSelect = document.getElementById('sub-theme');
-    if (themeSelect) themeSelect.value = 'custom';
-  }
-
-  const fontFamily = document.getElementById('font-family');
-  if (fontFamily) {
-    chrome.storage.local.get('fontFamily', (r) => { if (r.fontFamily) fontFamily.value = r.fontFamily; });
-    fontFamily.addEventListener('change', () => { saveSetting('fontFamily', fontFamily.value); notifyStyleChange(); clearTheme(); });
-  }
-
-  const textColor = document.getElementById('text-color');
-  const bgColor = document.getElementById('bg-color');
-  if (textColor) {
-    chrome.storage.local.get('textColor', (r) => { if (r.textColor) textColor.value = r.textColor; });
-    textColor.addEventListener('input', () => { saveSetting('textColor', textColor.value); notifyStyleChange(); clearTheme(); });
-  }
-  if (bgColor) {
-    chrome.storage.local.get('bgColor', (r) => { if (r.bgColor) bgColor.value = r.bgColor; });
-    bgColor.addEventListener('input', () => { saveSetting('bgColor', bgColor.value); notifyStyleChange(); clearTheme(); });
-  }
-
-  const themeSelect = document.getElementById('sub-theme');
-  if (themeSelect) {
-    chrome.storage.local.get('subTheme', (r) => {
-      if (r.subTheme && r.subTheme !== 'custom' && THEMES[r.subTheme]) {
-        themeSelect.value = r.subTheme;
-        applyTheme(r.subTheme);
-      }
-    });
-    themeSelect.addEventListener('change', () => {
-      if (themeSelect.value === 'custom') clearTheme();
-      else applyTheme(themeSelect.value);
-    });
-  }
-
-  setupSlider('sub-animation-speed', 'animSpeedDisplay', 'subAnimationSpeed', (v) => v + 'ms');
-  const animSelect = document.getElementById('sub-animation');
-  if (animSelect) {
-    chrome.storage.local.get('subAnimation', (r) => { if (r.subAnimation) animSelect.value = r.subAnimation; });
-    animSelect.addEventListener('change', () => { saveSetting('subAnimation', animSelect.value); notifyStyleChange(); });
-  }
-
-  // TTS
-  const ttsToggle = document.getElementById('tts-toggle');
-  const ttsVoice = document.getElementById('tts-voice');
-  if (ttsToggle) {
-    chrome.storage.local.get('ttsEnabled', (r) => {
-      if (r.ttsEnabled) ttsToggle.classList.add('on');
-    });
-    ttsToggle.addEventListener('click', () => {
-      const on = ttsToggle.classList.toggle('on');
-      saveSetting('ttsEnabled', on);
-      notifyStyleChange();
-    });
-  }
-  if (ttsVoice) {
-    function populateVoices() {
-      const voices = speechSynthesis.getVoices().filter((v) => v.lang.startsWith('en'));
-      ttsVoice.innerHTML = voices.map((v) => '<option value="' + v.name + '">' + v.name + ' (' + v.lang + ')</option>').join('');
-    }
-    speechSynthesis.addEventListener('voiceschanged', populateVoices);
-    populateVoices();
-    chrome.storage.local.get('ttsVoice', (r) => { if (r.ttsVoice) ttsVoice.value = r.ttsVoice; });
-    ttsVoice.addEventListener('change', () => saveSetting('ttsVoice', ttsVoice.value));
-  }
-  document.getElementById('test-tts')?.addEventListener('click', () => {
-    const u = new SpeechSynthesisUtterance("Hello, this is a test of the subtitle reader.");
-    const rate = parseFloat(document.getElementById('tts-rate')?.value || '10') / 10;
-    u.rate = rate;
-    const voiceName = document.getElementById('tts-voice')?.value;
-    if (voiceName) {
-      const v = speechSynthesis.getVoices().find((vv) => vv.name === voiceName);
-      if (v) u.voice = v;
-    }
-    speechSynthesis.speak(u);
-  });
-})();
-
-function applyLangRestriction(select, sourceLang) {
-  if (!select) return;
-  const enOption = select.querySelector('option[value="en"]');
-  if (!enOption) return;
-  if (sourceLang && sourceLang !== "en") {
-    enOption.disabled = true;
-    enOption.textContent = "English (unavailable \u2014 video is not in English)";
-    if (select.value === "en") {
-      const firstNonEn = select.querySelector('option:not([value="en"]):not([disabled])');
-      if (firstNonEn) {
-        select.value = firstNonEn.value;
-        chrome.storage.sync.set({ targetLanguage: select.value });
-        chrome.tabs.query({ url: "*://www.youtube.com/*" }, (tabs) => {
-          for (const tab of tabs) {
-            chrome.tabs.sendMessage(tab.id, { type: "LANG_CHANGED", lang: select.value, sourceLang: sourceLang }).catch((e) => {
-              Err("LANG_RESTRICT_NOTIFY_FAILED", e?.message, "popup.applyLangRestriction");
-            });
-          }
-        });
-      }
-    }
-  } else {
-    enOption.disabled = false;
-    enOption.textContent = "English (no translation)";
-  }
 }
 
-chrome.storage.onChanged.addListener((changes, area) => {
-  try {
-    if (area === 'local' && changes.sourceLanguage) {
-      const langSelect = document.getElementById('lang-select');
-      if (langSelect) {
-        applyLangRestriction(langSelect, changes.sourceLanguage.newValue || "en");
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+}
+
+function applyModeUI(mode) {
+  document.querySelectorAll("#mode label").forEach((l) => {
+    l.classList.toggle("on", l.dataset.mode === mode);
+  });
+}
+
+function applyEnabledUI(on) {
+  const t = $("enabled-toggle");
+  if (!t) return;
+  t.classList.toggle("on", on);
+  $("onoff-label").textContent = on ? "ON" : "OFF";
+}
+
+function init() {
+  chrome.storage.local.get(
+    {
+      nativeLang: null,
+      targetLang: "ar",
+      fromLang: "auto",
+      enabled: true,
+      mode: "bilingual",
+      subtitleFontSize: 18,
+      subPosition: 24,
+      onboardingDone: false,
+    },
+    (r) => {
+      if (!r.onboardingDone || !r.nativeLang) {
+        showOnboarding();
+        return;
       }
+      fillSelect($("native-lang"), r.nativeLang);
+      fillSelect($("from-lang"), r.fromLang, true);
+      fillSelect($("target-lang"), r.targetLang);
+      applyModeUI(r.mode);
+      applyEnabledUI(r.enabled !== false);
+      $("font-size").value = r.subtitleFontSize;
+      $("font-size-val").textContent = r.subtitleFontSize;
+      $("sub-position").value = r.subPosition;
+      $("sub-position-val").textContent = r.subPosition;
     }
-  } catch (e) { Err("STORAGE_CHANGE_FAILED", e?.message || "Storage change handler error", "popup.onChanged"); }
-});
+  );
+
+  $("native-lang")?.addEventListener("change", (e) => {
+    save("nativeLang", e.target.value);
+    chrome.runtime.sendMessage({ type: "SET_NATIVE_LANG", payload: { lang: e.target.value } });
+    showToast("Saved");
+  });
+  $("target-lang")?.addEventListener("change", (e) => {
+    const v = e.target.value;
+    save("targetLang", v);
+    chrome.storage.local.get("fromLang", (r) => {
+      sendToActive("LANG_CHANGED", { lang: v, fromLang: r.fromLang || "auto" });
+    });
+    showToast("Saved");
+  });
+  $("from-lang")?.addEventListener("change", (e) => {
+    const v = e.target.value;
+    save("fromLang", v);
+    sendToActive("FROM_LANG_CHANGED", { lang: v });
+    showToast(v === "auto" ? "Auto-detect source" : "From: " + v);
+  });
+  document.querySelectorAll("#mode label").forEach((l) => {
+    l.addEventListener("click", () => {
+      const m = l.dataset.mode;
+      save("mode", m);
+      applyModeUI(m);
+      sendToActive("MODE_CHANGED", { mode: m });
+    });
+  });
+  $("enabled-toggle")?.addEventListener("click", () => {
+    const t = $("enabled-toggle");
+    const on = !t.classList.contains("on");
+    t.classList.toggle("on", on);
+    $("onoff-label").textContent = on ? "ON" : "OFF";
+    save("enabled", on);
+    sendToActive("TOGGLE", { enabled: on });
+  });
+  $("dl-srt")?.addEventListener("click", () => downloadSubs("srt"));
+  $("dl-vtt")?.addEventListener("click", () => downloadSubs("vtt"));
+  $("start-quiz")?.addEventListener("click", () => {
+    chrome.tabs.create({ url: chrome.runtime.getURL("src/quiz/quiz.html") });
+  });
+  $("view-vocab")?.addEventListener("click", () => {
+    const box = $("vocab-list");
+    if (!box) return;
+    if (box.style.display === "block") {
+      box.style.display = "none";
+    } else {
+      loadVocab();
+    }
+  });
+  $("font-size")?.addEventListener("input", (e) => {
+    const v = parseInt(e.target.value, 10);
+    save("subtitleFontSize", v);
+    $("font-size-val").textContent = v;
+    sendToActive("STYLE_CHANGED");
+  });
+  $("sub-position")?.addEventListener("input", (e) => {
+    const v = parseInt(e.target.value, 10);
+    save("subPosition", v);
+    $("sub-position-val").textContent = v;
+    sendToActive("STYLE_CHANGED");
+  });
+
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== "local") return;
+    if (changes.vocab || changes.quizHistory || changes.streak) loadStats();
+  });
+
+  loadStats();
+}
+
+let obStep = 1;
+function showOnboarding() {
+  const hideSelectors = [".card", ".header", ".stats", ".btn-row", ".toast"];
+  document.querySelectorAll(hideSelectors.join(",")).forEach((el) => {
+    if (el.id === "onboarding" || el.id === "ob-nav") return;
+    el.style.display = "none";
+  });
+  const ob = $("onboarding");
+  if (ob) ob.style.display = "block";
+  const nav = $("ob-nav");
+  if (nav) nav.style.display = "flex";
+  fillSelect($("ob-native"));
+  fillSelect($("ob-from"), "auto", true);
+  fillSelect($("ob-target"), "ar");
+  updateObStep();
+  $("ob-next")?.addEventListener("click", obNext);
+  $("ob-back")?.addEventListener("click", obBack);
+  $("ob-open")?.addEventListener("click", () => {
+    chrome.tabs.create({ url: "https://www.youtube.com/" });
+    window.close();
+  });
+}
+
+function updateObStep() {
+  for (let i = 1; i <= 3; i++) {
+    const el = document.getElementById("ob-" + i);
+    if (el) el.style.display = i === obStep ? "block" : "none";
+  }
+  $("ob-step").textContent = `Step ${obStep} of 3`;
+  $("ob-back").style.display = obStep === 1 ? "none" : "";
+  $("ob-next").textContent = obStep === 3 ? "Done" : "Next";
+  if (obStep === 3) $("ob-next").onclick = obFinish;
+  else $("ob-next").onclick = obNext;
+}
+
+function obNext() {
+  if (obStep === 1) {
+    const v = $("ob-native").value;
+    if (!v) return;
+    chrome.storage.local.set({ nativeLang: v });
+  } else if (obStep === 2) {
+    const v = $("ob-target").value;
+    const f = $("ob-from").value || "auto";
+    if (!v) return;
+    chrome.storage.local.set({ targetLang: v, fromLang: f });
+  }
+  if (obStep < 3) { obStep++; updateObStep(); }
+}
+
+function obBack() {
+  if (obStep > 1) { obStep--; updateObStep(); }
+}
+
+function obFinish() {
+  const t = $("ob-target").value || "ar";
+  const f = $("ob-from").value || "auto";
+  chrome.storage.local.set({
+    nativeLang: $("ob-native").value || "en",
+    targetLang: t,
+    fromLang: f,
+    enabled: true,
+    mode: "bilingual",
+    onboardingDone: true,
+  }, () => {
+    window.close();
+    chrome.runtime.sendMessage({ type: "SET_NATIVE_LANG", payload: { lang: $("ob-native").value || "en" } });
+  });
+}
+
+document.addEventListener("DOMContentLoaded", init);
