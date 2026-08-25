@@ -1,4 +1,6 @@
 .DS_Store
 *.log
 node_modules/
-*.zip
+dist/
+server/arasub.db*
+server/.env
