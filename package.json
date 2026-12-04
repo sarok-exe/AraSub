@@ -1,9 +1,6 @@
 {
   "name": "arasub",
-  "version": "2.0.0",
+  "version": "1.4.0",
   "private": true,
-  "description": "Bilingual YouTube subtitles. Quiz, SRT download, native-language skip.",
-  "scripts": {
-    "package": "node scripts/package.js"
-  }
+  "description": "Fast Arabic subtitles for YouTube. Live sentence translation and Arabic SRT download."
 }
