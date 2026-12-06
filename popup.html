@@ -29,6 +29,11 @@ body {
   padding: 16px;
   margin-bottom: 12px;
   border: 1px solid #2a2a2a;
+  animation: cardIn 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes cardIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
 .card h2 {
   font-size: 11px;
@@ -39,7 +44,18 @@ body {
   margin-bottom: 12px;
 }
 .state { text-align: center; padding: 22px 0; }
-.state .icon { font-size: 30px; line-height: 1; margin-bottom: 10px; }
+.state .icon { font-size: 30px; line-height: 1; margin-bottom: 10px; display: inline-block; }
+.state .icon.pulse { animation: iconPulse 1.6s ease-in-out infinite; }
+.state .icon.pop { animation: iconPop 0.4s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes iconPulse {
+  0%, 100% { transform: scale(1); opacity: 0.85; }
+  50% { transform: scale(1.14); opacity: 1; }
+}
+@keyframes iconPop {
+  0% { transform: scale(0.6); opacity: 0; }
+  60% { transform: scale(1.12); }
+  100% { transform: scale(1); opacity: 1; }
+}
 .state .text { color: #ddd; font-size: 14px; font-weight: 600; }
 .state .hint { color: #777; font-size: 11px; margin-top: 5px; line-height: 1.4; }
 .progress-track {
@@ -50,12 +66,26 @@ body {
   margin: 12px 0 6px;
 }
 .progress-bar {
-  background: #34d399;
+  background: linear-gradient(90deg, #34d399, #6ee7b7);
   height: 100%;
   border-radius: 4px;
-  transition: width 0.25s;
+  transition: width 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 0 12px rgba(52, 211, 153, 0.35);
 }
-.progress-label { color: #34d399; font-size: 12px; font-weight: 600; }
+.progress-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  animation: progressShimmer 1.5s infinite;
+}
+@keyframes progressShimmer {
+  from { transform: translateX(-100%); }
+  to   { transform: translateX(100%); }
+}
+.progress-label { color: #34d399; font-size: 12px; font-weight: 600; transition: color 0.2s; }
 .btn {
   display: block;
   width: 100%;
@@ -67,11 +97,14 @@ body {
   font-weight: 600;
   text-align: center;
   text-decoration: none;
+  transition: background-color 0.15s, transform 0.12s, box-shadow 0.15s;
 }
 .btn + .btn { margin-top: 8px; }
-.btn-primary { background: #34d399; color: #06281e; }
-.btn-primary:hover { background: #2fc08b; }
-.btn-primary:disabled { opacity: 0.5; cursor: default; }
+.btn:hover { transform: translateY(-1px); }
+.btn:active { transform: translateY(0) scale(0.98); }
+.btn-primary { background: #34d399; color: #06281e; box-shadow: 0 4px 14px rgba(52, 211, 153, 0.18); }
+.btn-primary:hover { background: #2fc08b; box-shadow: 0 6px 18px rgba(52, 211, 153, 0.28); }
+.btn-primary:disabled { opacity: 0.5; cursor: default; transform: none; box-shadow: none; }
 .btn-secondary { background: #2a2a2a; color: #ccc; }
 .btn-secondary:hover { background: #333; }
 .download-status { font-size: 11px; color: #888; margin-top: 8px; min-height: 16px; text-align: center; }
@@ -99,6 +132,11 @@ input[type="range"]::-webkit-slider-thumb {
   cursor: pointer;
   border: 2px solid #0f0f0f;
   box-shadow: 0 0 0 1px #34d399;
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+input[type="range"]::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+  box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.18);
 }
 .size-value { font-size: 12px; font-weight: 600; color: #34d399; min-width: 42px; text-align: right; }
 .about-row {
@@ -157,7 +195,7 @@ input[type="range"]::-webkit-slider-thumb {
 <div class="card">
   <div class="about-row">
     <span class="name">AraSub — Arabic Subtitles</span>
-    <span class="size-value" id="version" style="font-size:11px">v1.4.1</span>
+    <span class="size-value" id="version" style="font-size:11px">v1.4.2</span>
   </div>
 </div>
 

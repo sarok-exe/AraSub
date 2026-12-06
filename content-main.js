@@ -291,14 +291,14 @@
     }
   }
 
-  function postJson3(json3, track, translated) {
+  function postJson3(json3, track, translated, videoId) {
     _handledCurrentVideo = true;
-    const videoId = _currentVideoId || extractVideoId(location.href);
+    const payloadVideoId = videoId || _currentVideoId || extractVideoId(location.href);
     const msg = {
       type: MSG_JSON3,
       payload: {
         json3,
-        track: { ...track, videoId },
+        track: { ...track, videoId: payloadVideoId },
         translatedJson3: translated?.json3 || null,
         translatedTrack: translated?.track || null,
       },
@@ -312,7 +312,7 @@
       const panel = await fetchPanelTranscript(videoId);
       if (panel) {
         _handledCurrentVideo = true;
-        postJson3(panel, { languageCode: "en", name: "YouTube transcript" });
+        postJson3(panel, { languageCode: "en", name: "YouTube transcript" }, null, videoId);
         return;
       }
       await new Promise((r) => setTimeout(r, 800 * (i + 1)));
@@ -407,14 +407,27 @@
     return json3 ? { json3, track: { languageCode: "ar", name: "Arabic (YouTube)" } } : null;
   }
 
+  let _processingVideoId = null;
+
   async function processCaptionTracks(tracks) {
+    const videoId = _currentVideoId;
+    if (_processingVideoId === videoId) return;
+    _processingVideoId = videoId;
+    try {
+      return await _processCaptionTracks(tracks, videoId);
+    } finally {
+      if (_processingVideoId === videoId) _processingVideoId = null;
+    }
+  }
+
+  async function _processCaptionTracks(tracks, videoId) {
     _captionTracks = tracks;
     const track = pickEnglishTrack(tracks);
     if (!track) {
-      const panel = await fetchPanelTranscript(_currentVideoId);
+      const panel = await fetchPanelTranscript(videoId);
       if (panel) {
         _handledCurrentVideo = true;
-        postJson3(panel, { languageCode: "en", name: "YouTube transcript" });
+        postJson3(panel, { languageCode: "en", name: "YouTube transcript" }, null, videoId);
         return;
       }
       const msg = { type: MSG_TRACKS, payload: tracks };
@@ -435,18 +448,19 @@
       const body = res ? await res.text() : "";
 
       if (res?.ok && body && isValidJson3(body)) {
-        postJson3(body, trackInfo, await translatedPromise);
+        postJson3(body, trackInfo, await translatedPromise, videoId);
         return;
       }
 
       // timedtext is blocked/rate-limited: use the transcript panel instead.
       // This is the same source YouTube's own transcript UI uses.
-      const panel = await fetchPanelTranscript(_currentVideoId);
+      const panel = await fetchPanelTranscript(videoId);
       if (panel) {
         postJson3(
           panel,
           { languageCode: "en", name: "YouTube transcript" },
-          await promiseWithTimeout(translatedPromise, 2000)
+          await promiseWithTimeout(translatedPromise, 2000),
+          videoId
         );
         return;
       }
@@ -455,7 +469,7 @@
         for (let i = 0; i < 4 && !_pot; i++) {
           await new Promise((r) => setTimeout(r, 350));
         }
-        if (_pot) return processCaptionTracks(tracks);
+        if (_pot) return _processCaptionTracks(tracks, videoId);
       }
 
       const xmlUrl = withPot(track.baseUrl);
@@ -466,7 +480,7 @@
           type: MSG_XML,
           payload: {
             xml: xmlBody,
-            track: { ...trackInfo, videoId: _currentVideoId || extractVideoId(location.href) },
+            track: { ...trackInfo, videoId },
           },
         };
         _cachedPayload = msg;
@@ -476,9 +490,9 @@
 
       window.postMessage({ type: MSG_TRACKS, payload: tracks }, "*");
     } catch {
-      const panel = await fetchPanelTranscript(_currentVideoId).catch(() => null);
+      const panel = await fetchPanelTranscript(videoId).catch(() => null);
       if (panel) {
-        postJson3(panel, { languageCode: "en", name: "YouTube transcript" });
+        postJson3(panel, { languageCode: "en", name: "YouTube transcript" }, null, videoId);
         return;
       }
       window.postMessage({ type: MSG_TRACKS, payload: tracks }, "*");
@@ -534,7 +548,7 @@
       if (!cfg?.get) {
         const panel = await fetchPanelTranscript(videoId);
         if (panel) {
-          postJson3(panel, { languageCode: "en", name: "YouTube transcript" });
+          postJson3(panel, { languageCode: "en", name: "YouTube transcript" }, null, videoId);
         }
         return;
       }
@@ -565,7 +579,7 @@
         const panel = await fetchPanelTranscript(videoId);
         if (panel) {
           _handledCurrentVideo = true;
-          postJson3(panel, { languageCode: "en", name: "YouTube transcript" });
+          postJson3(panel, { languageCode: "en", name: "YouTube transcript" }, null, videoId);
           return;
         }
         if (retries > 0) {
@@ -660,6 +674,7 @@
     _captionTracks = null;
     _fullTimedtextUrl = null;
     _pot = null;
+    _processingVideoId = null;
   }
 
   function initForPage() {

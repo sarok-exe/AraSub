@@ -396,7 +396,8 @@
     bottom: var(--sub-bottom, 24px);
     left: 50%;
     transform: translateX(-50%);
-    max-width: 88%;
+    width: 88%;
+    max-width: 1100px;
     z-index: 61;
     pointer-events: auto;
     font-family: var(--sub-font-family, 'YouTube Noto', Roboto, 'Segoe UI', Arial, sans-serif);
@@ -416,11 +417,33 @@
     -webkit-backdrop-filter: blur(10px) saturate(1.3);
     border: 1px solid rgba(255, 255, 255, 0.08);
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-    transition: opacity 0.18s ease;
+    transition: opacity 0.2s ease, transform 0.2s ease;
     opacity: 1;
+    will-change: opacity, transform;
   }
 
-  #langtube-subtitle-container.fade-out { opacity: 0; }
+  #langtube-subtitle-container::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 22%;
+    right: 22%;
+    height: 2px;
+    border-radius: 0 0 2px 2px;
+    background: linear-gradient(90deg, transparent, var(--sub-accent), transparent);
+    opacity: 0.45;
+    pointer-events: none;
+  }
+
+  #langtube-subtitle-container:empty { opacity: 0; }
+  #langtube-subtitle-container.fade-out { opacity: 0; transform: translateY(-2px); }
+
+  #langtube-subtitle-container.cue-in { animation: cueIn 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+  @keyframes cueIn {
+    from { opacity: 0; transform: translateY(8px) scale(0.985); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
 
   .subtitle-original {
     color: var(--sub-text-color, #ffffff);
@@ -436,10 +459,10 @@
     font-size: calc(var(--sub-size) * 1.15);
     line-height: 1.45;
     font-weight: 700;
-    text-shadow: 0 2px 5px rgba(0, 0, 0, 0.9);
+    text-shadow: 0 2px 5px rgba(0, 0, 0, 0.9), 0 0 18px rgba(52, 211, 153, 0.16);
     direction: rtl;
     unicode-bidi: embed;
-    animation: subFadeIn 0.22s ease;
+    animation: subFadeIn 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
   @keyframes subFadeIn {
@@ -507,7 +530,7 @@
   .loop-controls button.stop-btn { color: #ef5350; }
   .loop-controls button.stop-btn:hover { background: rgba(239, 83, 80, 0.2); }
 
-  :host(.fullscreen) { bottom: calc(var(--sub-bottom, 24px) + 20px); max-width: 90%; }
+  :host(.fullscreen) { bottom: calc(var(--sub-bottom, 24px) + 20px); width: 90%; max-width: 1200px; }
   :host(.fullscreen) .subtitle-original { font-size: calc(var(--sub-size) * 1.22); }
   :host(.fullscreen) .subtitle-translated { font-size: calc(var(--sub-size) * 1.42); }
 
@@ -563,7 +586,8 @@
 
   let F = null, M = 0, _ = [], B = !1, w = null, v = null, D = null, k = null, X = "",
       E = null, z = null, G = null, q = null, I = nt.targetLanguage, y = Et(), H = null,
-      Ge = "not_video_page", ttsEnabled = !1, ttsVoice = null, ttsRate = 1, subDelay = 0;
+      Ge = "not_video_page", ttsEnabled = !1, ttsVoice = null, ttsRate = 1, subDelay = 0,
+      _clearTimer = null;
 
   function x(e, t) {
     Ge = e;
@@ -601,15 +625,31 @@
     if (!w) return;
     const n = w.querySelector("#langtube-subtitle-container");
     if (!n) return;
+    if (_clearTimer) { (clearTimeout(_clearTimer), (_clearTimer = null)); }
+    n.classList.remove("fade-out");
     const translation = (e.translatedText || "").trim();
     n.innerHTML = dt(e.text, translation);
+    n.classList.remove("cue-in");
+    void n.offsetWidth;
+    n.classList.add("cue-in");
     k = e;
   }
 
   function qe() {
     if (!w) return;
     const e = w.querySelector("#langtube-subtitle-container");
-    (e && (e.innerHTML = ""), (k = null), (X = ""), (_lastCueKey = ""), (_lastTtsStart = null));
+    if (e && e.innerHTML.trim() && !e.classList.contains("fade-out")) {
+      e.classList.add("fade-out");
+      if (_clearTimer) clearTimeout(_clearTimer);
+      _clearTimer = setTimeout(() => {
+        _clearTimer = null;
+        if (e.classList.contains("fade-out")) e.innerHTML = "";
+      }, 200);
+    }
+    k = null;
+    X = "";
+    _lastCueKey = "";
+    _lastTtsStart = null;
   }
 
   function He(e) { return `${e.start}:${e.duration}:${e.text}`; }
@@ -1233,6 +1273,13 @@
           };
         });
         sendResponse({ success: !0, data: cues, videoId: F });
+        return !0;
+      }
+      if (msg.type === "RETRY_CAPTIONS") {
+        console.log("[AraSub] Manual caption retry requested");
+        x("captions_blocked");
+        _retryCaptions();
+        sendResponse({ success: !0 });
         return !0;
       }
       if (msg.type === "LANG_CHANGED") {

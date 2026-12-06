@@ -113,18 +113,20 @@ function renderContent(status, progress) {
       return `
         <div class="card">
           <div class="state">
-            <div class="icon">⏳</div>
+            <div class="icon pulse">⏳</div>
             <p class="text">Fetching captions…</p>
             <p class="hint">YouTube is rate-limiting the direct request. AraSub is switching to the transcript source automatically.</p>
+            <button class="btn btn-secondary" id="btn-retry-captions" style="margin-top:14px">Retry now</button>
           </div>
         </div>`;
     case "captions_unavailable":
       return `
         <div class="card">
           <div class="state">
-            <div class="icon">🔄</div>
+            <div class="icon pulse">🔄</div>
             <p class="text">YouTube blocked the caption request</p>
-            <p class="hint">Reload the video (F5). AraSub will read the captions from YouTube's transcript source instead.</p>
+            <p class="hint">Reload the video (F5), or retry here. AraSub will read the captions from YouTube's transcript source.</p>
+            <button class="btn btn-primary" id="btn-retry-captions" style="margin-top:14px">Retry captions</button>
           </div>
         </div>`;
     case "no_subtitle":
@@ -134,6 +136,7 @@ function renderContent(status, progress) {
             <div class="icon">⚠</div>
             <p class="text">No captions found</p>
             <p class="hint">This video has no CC or auto-generated subtitles. If it does, reload the video (F5) once.</p>
+            <button class="btn btn-secondary" id="btn-retry-captions" style="margin-top:14px">Retry captions</button>
           </div>
         </div>`;
     case "translating": {
@@ -141,7 +144,7 @@ function renderContent(status, progress) {
       return `
         <div class="card">
           <div class="state" style="padding-bottom:6px">
-            <div class="icon">🌐</div>
+            <div class="icon pulse">🌐</div>
             <p class="text">Translating to Arabic</p>
             <p class="hint">Sentences are shown as soon as each one is ready.</p>
           </div>
@@ -153,7 +156,7 @@ function renderContent(status, progress) {
       return `
         <div class="card">
           <div class="state" style="padding:8px 0 14px">
-            <div class="icon">✓</div>
+            <div class="icon pop">✓</div>
             <p class="text" style="color:#34d399">Arabic subtitles ready</p>
             <p class="hint">Live translation is active on the video.</p>
           </div>
@@ -194,13 +197,42 @@ function bindContentActions() {
   document.getElementById("btn-open-youtube")?.addEventListener("click", () => {
     chrome.tabs.create({ url: "https://www.youtube.com" });
   });
+  document.getElementById("btn-retry-captions")?.addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    btn.textContent = "Retrying…";
+    try {
+      const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+      const tab = tabs?.[0];
+      if (tab?.id) await chrome.tabs.sendMessage(tab.id, { type: "RETRY_CAPTIONS" });
+    } catch {}
+    setTimeout(() => {
+      if (btn.isConnected) {
+        btn.disabled = false;
+        btn.textContent = "Retry captions";
+      }
+    }, 1200);
+  });
   document.querySelectorAll(".download-btn").forEach((btn) => {
     btn.addEventListener("click", () => handleDownload(btn.dataset.mode || "ar"));
   });
 }
 
+let lastRenderedStatus = null;
+
 function render(status, progress) {
   if (!main) return;
+  if (status === "translating" && lastRenderedStatus === "translating") {
+    const bar = main.querySelector(".progress-bar");
+    const label = main.querySelector(".progress-label");
+    if (bar && label) {
+      const p = Math.max(0, Math.min(100, progress ?? 0));
+      bar.style.width = `${p}%`;
+      label.textContent = `${p}%`;
+      return;
+    }
+  }
+  lastRenderedStatus = status;
   main.innerHTML = renderContent(status, progress);
   bindContentActions();
 }
@@ -224,7 +256,7 @@ function setupSlider(id, displayId, settingKey, formatFn) {
 
 (function initPopup() {
   const verEl = document.getElementById("version");
-  if (verEl) verEl.textContent = `v${chrome.runtime.getManifest().version || "1.4.1"}`;
+  if (verEl) verEl.textContent = `v${chrome.runtime.getManifest().version || "1.4.2"}`;
 
   // Arabic is the only target language in this simple build.
   chrome.storage.sync.set({ targetLanguage: "ar" }).catch(() => {});
