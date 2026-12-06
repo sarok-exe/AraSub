@@ -10,6 +10,9 @@
   const MSG_TRACKS = "__ARA_CAPTION_TRACKS__";
   const MSG_REQ_PLAYER = "__ARA_REQUEST_INITIAL_PLAYER__";
   const MSG_SET_LANG = "__ARA_SET_LANG__";
+  const MSG_RETRY = "__ARA_RETRY_CAPTIONS__";
+  const MSG_STATUS = "__ARA_STATUS__";
+  const DEFAULT_API_KEY = "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8";
 
   let _targetLang = "ar";
   let _handledCurrentVideo = false;
@@ -150,6 +153,173 @@
     return text && isValidJson3(text) ? text : null;
   }
 
+  function fetchWithTimeout(url, options = {}, timeoutMs = 8000) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    return rawFetch(url, { ...options, signal: controller.signal }).finally(() =>
+      clearTimeout(timer)
+    );
+  }
+
+  function promiseWithTimeout(promise, timeoutMs) {
+    return Promise.race([
+      promise,
+      new Promise((resolve) => setTimeout(() => resolve(null), timeoutMs)),
+    ]);
+  }
+
+  // /api/timedtext is often rate-limited (HTTP 429) for extension traffic.
+  // YouTube's own transcript panel uses the get_panel Innertube endpoint,
+  // which is not affected by that limit and returns the full transcript.
+  function buildPanelParams(videoId) {
+    const idBytes = Array.from(String(videoId)).map((c) => c.charCodeAt(0));
+    const bytes = [0xaa, 0x09, 0x0f, 0x0a, 0x0b, ...idBytes, 0x18, 0x01];
+    return btoa(String.fromCharCode(...bytes));
+  }
+
+  function panelTimestampToSeconds(value) {
+    const parts = String(value || "").trim().split(":").map(Number);
+    if (!parts.length || parts.some((n) => !Number.isFinite(n))) return 0;
+    return parts.reduce((total, n) => total * 60 + n, 0);
+  }
+
+  function extractPanelSegments(json) {
+    const found = [];
+    const walk = (node) => {
+      if (!node || typeof node !== "object") return;
+      if (Array.isArray(node)) {
+        for (const item of node) walk(item);
+        return;
+      }
+      const vm = node.transcriptSegmentViewModel;
+      if (vm) {
+        const runs = Array.isArray(vm.snippet?.runs)
+          ? vm.snippet.runs.map((r) => r.text || "").join("")
+          : "";
+        const text = String(vm.simpleText || runs || "").replace(/\s+/g, " ").trim();
+        if (text) found.push({ start: panelTimestampToSeconds(vm.timestamp), text });
+      }
+      const renderer = node.transcriptSegmentRenderer;
+      if (renderer) {
+        const runs = Array.isArray(renderer.snippet?.runs)
+          ? renderer.snippet.runs.map((r) => r.text || "").join("")
+          : "";
+        const text = String(runs || renderer.snippet?.simpleText || "")
+          .replace(/\s+/g, " ")
+          .trim();
+        if (text) found.push({ start: panelTimestampToSeconds(renderer.startTimeText?.simpleText), text });
+      }
+      for (const value of Object.values(node)) walk(value);
+    };
+    walk(json);
+
+    const segments = [];
+    for (const seg of found) {
+      const prev = segments[segments.length - 1];
+      if (prev && prev.text === seg.text && Math.abs(prev.start - seg.start) < 0.001) continue;
+      segments.push(seg);
+    }
+    return segments;
+  }
+
+  function panelToJson3(segments) {
+    if (!segments.length) return null;
+    const events = segments.map((seg, i) => {
+      const next = segments[i + 1];
+      let duration = next ? next.start - seg.start : 5;
+      if (!(duration > 0)) duration = 5;
+      duration = Math.max(0.8, Math.min(duration, 8));
+      return {
+        tStartMs: Math.round(seg.start * 1000),
+        dDurationMs: Math.round(duration * 1000),
+        segs: [{ utf8: seg.text }],
+      };
+    });
+    return JSON.stringify({ events });
+  }
+
+  async function fetchPanelTranscript(videoId) {
+    if (!videoId) return null;
+    const cfg = window.ytcfg;
+    const getCfg = (key) => {
+      try {
+        return cfg?.get?.(key);
+      } catch {
+        return null;
+      }
+    };
+    const apiKey = getCfg("INNERTUBE_API_KEY") || DEFAULT_API_KEY;
+    const clientVersion = getCfg("INNERTUBE_CLIENT_VERSION") || "2.20260101.01.00";
+    const context = getCfg("INNERTUBE_CONTEXT") || {};
+    const visitorData =
+      getCfg("VISITOR_DATA") || context?.client?.visitorData || "";
+    const hl = getCfg("HL") || context?.client?.hl || "en";
+    const gl = getCfg("GL") || context?.client?.gl || "US";
+
+    const headers = {
+      "Content-Type": "application/json",
+      "X-Youtube-Client-Name": "1",
+      "X-Youtube-Client-Version": clientVersion,
+    };
+    if (visitorData) headers["X-Goog-Visitor-Id"] = visitorData;
+
+    const body = {
+      context: {
+        client: {
+          clientName: "WEB",
+          clientVersion,
+          hl,
+          gl,
+          ...(visitorData ? { visitorData } : {}),
+        },
+      },
+      panelId: "PAmodern_transcript_view",
+      params: buildPanelParams(videoId),
+    };
+
+    try {
+      const res = await fetchWithTimeout(
+        `/youtubei/v1/get_panel?key=${encodeURIComponent(apiKey)}&prettyPrint=false`,
+        { method: "POST", headers, body: JSON.stringify(body) },
+        8000
+      );
+      if (!res.ok) return null;
+      const json = await res.json();
+      return panelToJson3(extractPanelSegments(json));
+    } catch {
+      return null;
+    }
+  }
+
+  function postJson3(json3, track, translated) {
+    _handledCurrentVideo = true;
+    const videoId = _currentVideoId || extractVideoId(location.href);
+    const msg = {
+      type: MSG_JSON3,
+      payload: {
+        json3,
+        track: { ...track, videoId },
+        translatedJson3: translated?.json3 || null,
+        translatedTrack: translated?.track || null,
+      },
+    };
+    _cachedPayload = msg;
+    window.postMessage(msg, "*");
+  }
+
+  async function retryPanelTranscript(videoId) {
+    for (let i = 0; i < 3; i++) {
+      const panel = await fetchPanelTranscript(videoId);
+      if (panel) {
+        _handledCurrentVideo = true;
+        postJson3(panel, { languageCode: "en", name: "YouTube transcript" });
+        return;
+      }
+      await new Promise((r) => setTimeout(r, 800 * (i + 1)));
+    }
+    window.postMessage({ type: MSG_STATUS, status: "captions_unavailable" }, "*");
+  }
+
   function decodeXmlEntities(s) {
     return String(s || "")
       .replace(/&amp;/g, "&")
@@ -241,57 +411,62 @@
     _captionTracks = tracks;
     const track = pickEnglishTrack(tracks);
     if (!track) {
+      const panel = await fetchPanelTranscript(_currentVideoId);
+      if (panel) {
+        _handledCurrentVideo = true;
+        postJson3(panel, { languageCode: "en", name: "YouTube transcript" });
+        return;
+      }
       const msg = { type: MSG_TRACKS, payload: tracks };
       _cachedPayload = msg;
       window.postMessage(msg, "*");
       return;
     }
 
+    const trackInfo = {
+      languageCode: track.languageCode,
+      name: track.name?.simpleText || track.languageCode,
+    };
     const baseJson3Url = withPot(withFmt(track.baseUrl, "json3"));
     try {
       // Start the Arabic request in parallel with the original captions.
       const translatedPromise = fetchArabicTranslation(tracks, track).catch(() => null);
-      const res = await rawFetch(baseJson3Url);
-      const body = await res.text();
+      const res = await fetchWithTimeout(baseJson3Url, {}, 8000);
+      const body = res ? await res.text() : "";
 
-      if (res.ok && body && isValidJson3(body)) {
-        const translated = await translatedPromise;
-        const msg = {
-          type: MSG_JSON3,
-          payload: {
-            json3: body,
-            track: {
-              languageCode: track.languageCode,
-              name: track.name?.simpleText || track.languageCode,
-            },
-            translatedJson3: translated?.json3 || null,
-            translatedTrack: translated?.track || null,
-          },
-        };
-        _cachedPayload = msg;
-        window.postMessage(msg, "*");
+      if (res?.ok && body && isValidJson3(body)) {
+        postJson3(body, trackInfo, await translatedPromise);
         return;
       }
 
-      if (res.status === 429 && !_pot) {
-        for (let i = 0; i < 12 && !_pot; i++) {
+      // timedtext is blocked/rate-limited: use the transcript panel instead.
+      // This is the same source YouTube's own transcript UI uses.
+      const panel = await fetchPanelTranscript(_currentVideoId);
+      if (panel) {
+        postJson3(
+          panel,
+          { languageCode: "en", name: "YouTube transcript" },
+          await promiseWithTimeout(translatedPromise, 2000)
+        );
+        return;
+      }
+
+      if (res?.status === 429 && !_pot) {
+        for (let i = 0; i < 4 && !_pot; i++) {
           await new Promise((r) => setTimeout(r, 350));
         }
         if (_pot) return processCaptionTracks(tracks);
       }
 
       const xmlUrl = withPot(track.baseUrl);
-      const xmlRes = await rawFetch(xmlUrl);
-      const xmlBody = await xmlRes.text();
-      if (xmlRes.ok && xmlBody) {
+      const xmlRes = await fetchWithTimeout(xmlUrl, {}, 8000);
+      const xmlBody = xmlRes ? await xmlRes.text() : "";
+      if (xmlRes?.ok && xmlBody) {
         const msg = {
           type: MSG_XML,
           payload: {
             xml: xmlBody,
-            track: {
-              languageCode: track.languageCode,
-              name: track.name?.simpleText || track.languageCode,
-            },
+            track: { ...trackInfo, videoId: _currentVideoId || extractVideoId(location.href) },
           },
         };
         _cachedPayload = msg;
@@ -301,6 +476,11 @@
 
       window.postMessage({ type: MSG_TRACKS, payload: tracks }, "*");
     } catch {
+      const panel = await fetchPanelTranscript(_currentVideoId).catch(() => null);
+      if (panel) {
+        postJson3(panel, { languageCode: "en", name: "YouTube transcript" });
+        return;
+      }
       window.postMessage({ type: MSG_TRACKS, payload: tracks }, "*");
     }
   }
@@ -328,7 +508,11 @@
       type: MSG_JSON3,
       payload: {
         json3: text,
-        track: { languageCode: "en", name: "YouTube timedtext English" },
+        track: {
+          languageCode: "en",
+          name: "YouTube timedtext English",
+          videoId: _currentVideoId || extractVideoId(location.href),
+        },
         translatedJson3: translated?.json3 || null,
         translatedTrack: translated?.track || null,
       },
@@ -347,9 +531,15 @@
         waits++;
       }
       const cfg = window.ytcfg;
-      if (!cfg?.get) return;
+      if (!cfg?.get) {
+        const panel = await fetchPanelTranscript(videoId);
+        if (panel) {
+          postJson3(panel, { languageCode: "en", name: "YouTube transcript" });
+        }
+        return;
+      }
 
-      const apiKey = cfg.get("INNERTUBE_API_KEY") || "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8";
+      const apiKey = cfg.get("INNERTUBE_API_KEY") || DEFAULT_API_KEY;
       const clientName = cfg.get("INNERTUBE_CLIENT_NAME") || "WEB";
       const clientVersion = cfg.get("INNERTUBE_CLIENT_VERSION") || "2.20260101.01.00";
       const sts = cfg.get("STS");
@@ -372,6 +562,12 @@
       const json = await res.json();
       const tracks = getTracksFromPlayer(json);
       if (!tracks) {
+        const panel = await fetchPanelTranscript(videoId);
+        if (panel) {
+          _handledCurrentVideo = true;
+          postJson3(panel, { languageCode: "en", name: "YouTube transcript" });
+          return;
+        }
         if (retries > 0) {
           await new Promise((r) => setTimeout(r, 900));
           return fetchFreshPlayerTracks(videoId, retries - 1);
@@ -458,13 +654,20 @@
     };
   } catch {}
 
+  function resetCaptionState() {
+    _handledCurrentVideo = false;
+    _cachedPayload = null;
+    _captionTracks = null;
+    _fullTimedtextUrl = null;
+    _pot = null;
+  }
+
   function initForPage() {
     const vid = extractVideoId(location.href);
     if (!vid) return;
     if (vid === _currentVideoId && _handledCurrentVideo) return;
     _currentVideoId = vid;
-    _handledCurrentVideo = false;
-    _cachedPayload = null;
+    resetCaptionState();
     fetchFreshPlayerTracks(vid).catch(() => {});
   }
 
@@ -474,8 +677,7 @@
     const vid = extractVideoId(location.href);
     if (vid === _currentVideoId && (_handledCurrentVideo || _fetchingPlayer)) return;
     _currentVideoId = null;
-    _handledCurrentVideo = false;
-    _cachedPayload = null;
+    resetCaptionState();
     initForPage();
   });
 
@@ -490,6 +692,9 @@
       }
     } else if (data.type === MSG_SET_LANG && data.lang) {
       _targetLang = data.lang;
+    } else if (data.type === MSG_RETRY) {
+      const vid = _currentVideoId || extractVideoId(location.href);
+      if (vid) retryPanelTranscript(vid).catch(() => {});
     }
   });
 

@@ -16,6 +16,8 @@
     et = `${ee}SUBTITLE_JSON3__`,
     tt = `${ee}REQUEST_INITIAL_PLAYER__`,
     sl = `${ee}SET_LANG__`,
+    _msgRetry = `${ee}RETRY_CAPTIONS__`,
+    _msgStatus = `${ee}STATUS__`,
     Se = 1500,
     nt = { targetLanguage: "ar" },
     xe = {
@@ -896,13 +898,14 @@
   }
 
   async function vn(e, t) {
+    if (t.videoId && P(location.href) !== t.videoId) return;
     B = !0;
     console.log(`[AraSub] Received pre-fetched XML (${e.length} bytes) for ${t.languageCode}`);
     const n = ++M;
     try {
       if (((_ = ke(e)), _.length === 0)) { x("no_subtitle"); return; }
       if (n !== M) return;
-      if (!w && !re()) { console.warn("[AraSub] Failed to mount Shadow DOM"); return; }
+      if (!w && !(await _ensureHost())) { console.warn("[AraSub] Failed to mount Shadow DOM"); return; }
       pe();
       if (I !== "ar") {
         I = "ar";
@@ -913,13 +916,14 @@
   }
 
   async function Sn(e, t) {
+    if (t.videoId && P(location.href) !== t.videoId) return;
     B = !0;
     console.log(`[AraSub] Received pre-fetched json3 (${e.length} bytes) for ${t.languageCode}`);
     const n = ++M;
     try {
       if (((_ = rt(e)), _.length === 0)) { x("no_subtitle"); return; }
       if (n !== M) return;
-      if (!w && !re()) { console.warn("[AraSub] Failed to mount Shadow DOM"); return; }
+      if (!w && !(await _ensureHost())) { console.warn("[AraSub] Failed to mount Shadow DOM"); return; }
       pe();
       if (I !== "ar") {
         I = "ar";
@@ -933,6 +937,20 @@
     } catch (r) { (console.warn("[AraSub] handleSubtitleJson3 failed:", r), x("no_subtitle")); }
   }
 
+  function _retryCaptions() {
+    try { window.postMessage({ type: _msgRetry }, "*"); } catch {}
+  }
+
+  // Caption data can arrive before YouTube creates #movie_player. Wait for it
+  // instead of dropping the subtitles.
+  async function _ensureHost() {
+    for (let i = 0; i < 40; i++) {
+      if (re()) return true;
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    return false;
+  }
+
   async function kn(e) {
     B = !0;
     const t = lt(e);
@@ -941,11 +959,20 @@
     const n = ++M;
     try {
       const r = await fetch(t.baseUrl);
-      if (!r.ok) { (console.warn(`[AraSub] Subtitle fetch failed: HTTP ${r.status}`), x("no_subtitle")); return; }
+      if (!r.ok) {
+        console.warn(`[AraSub] Subtitle fetch failed: HTTP ${r.status}; using transcript panel`);
+        x("captions_blocked");
+        _retryCaptions();
+        return;
+      }
       const o = await r.text();
       if (n !== M) return;
-      if (((_ = ke(o)), _.length === 0)) { x("no_subtitle"); return; }
-      if (!w && !re()) { console.warn("[AraSub] Failed to mount Shadow DOM"); return; }
+      if (((_ = ke(o)), _.length === 0)) {
+        x("captions_blocked");
+        _retryCaptions();
+        return;
+      }
+      if (!w && !(await _ensureHost())) { console.warn("[AraSub] Failed to mount Shadow DOM"); return; }
       pe();
       if (I !== "ar") {
         I = "ar";
@@ -966,7 +993,11 @@
         }
       } catch {}
       scheduleTranslations(_, I, n);
-    } catch (r) { (console.warn("[AraSub] Caption track processing failed:", r), x("no_subtitle")); }
+    } catch (r) {
+      console.warn("[AraSub] Caption track processing failed:", r);
+      x("captions_blocked");
+      _retryCaptions();
+    }
   }
 
   function En() {
@@ -1019,7 +1050,8 @@
         if (t.type === Ze) { const n = t.payload; vn(n.xml, n.track).catch((r) => { console.warn("[AraSub] handleSubtitleXML error:", r); }); }
         else if (t.type === et) { const n = t.payload; Sn(n.json3, { ...n.track, translatedJson3: n.translatedJson3, translatedTrack: n.translatedTrack }).catch((r) => { console.warn("[AraSub] handleSubtitleJson3 error:", r); }); }
         else if (t.type === "__ARA_TIMING__") { _pt = t.t; _ps = t.ps; }
-        else t.type === Qe && kn(t.payload).catch((n) => { console.warn("[AraSub] handleCaptionTracks error:", n); });
+        else if (t.type === _msgStatus) { t.status && x(t.status); }
+        else if (t.type === Qe) { kn(t.payload).catch((n) => { console.warn("[AraSub] handleCaptionTracks error:", n); }); }
     }));
 
   function me() {

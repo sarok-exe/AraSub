@@ -109,13 +109,31 @@ function renderContent(status, progress) {
             <button class="btn btn-primary" id="btn-open-youtube" style="margin-top:14px">Open YouTube</button>
           </div>
         </div>`;
+    case "captions_blocked":
+      return `
+        <div class="card">
+          <div class="state">
+            <div class="icon">⏳</div>
+            <p class="text">Fetching captions…</p>
+            <p class="hint">YouTube is rate-limiting the direct request. AraSub is switching to the transcript source automatically.</p>
+          </div>
+        </div>`;
+    case "captions_unavailable":
+      return `
+        <div class="card">
+          <div class="state">
+            <div class="icon">🔄</div>
+            <p class="text">YouTube blocked the caption request</p>
+            <p class="hint">Reload the video (F5). AraSub will read the captions from YouTube's transcript source instead.</p>
+          </div>
+        </div>`;
     case "no_subtitle":
       return `
         <div class="card">
           <div class="state">
             <div class="icon">⚠</div>
             <p class="text">No captions found</p>
-            <p class="hint">Try a video that has CC or auto-generated subtitles.</p>
+            <p class="hint">This video has no CC or auto-generated subtitles. If it does, reload the video (F5) once.</p>
           </div>
         </div>`;
     case "translating": {
@@ -206,7 +224,7 @@ function setupSlider(id, displayId, settingKey, formatFn) {
 
 (function initPopup() {
   const verEl = document.getElementById("version");
-  if (verEl) verEl.textContent = `v${chrome.runtime.getManifest().version || "1.4.0"}`;
+  if (verEl) verEl.textContent = `v${chrome.runtime.getManifest().version || "1.4.1"}`;
 
   // Arabic is the only target language in this simple build.
   chrome.storage.sync.set({ targetLanguage: "ar" }).catch(() => {});

@@ -1,6 +1,6 @@
 {
   "name": "arasub",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "private": true,
   "description": "Fast Arabic subtitles for YouTube. Live sentence translation and Arabic SRT download."
 }
