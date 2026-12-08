@@ -265,7 +265,7 @@ function setupSlider(id, displayId, settingKey, formatFn) {
 
 (function initPopup() {
   const verEl = document.getElementById("version");
-  if (verEl) verEl.textContent = `v${chrome.runtime.getManifest().version || "1.4.3"}`;
+  if (verEl) verEl.textContent = `v${chrome.runtime.getManifest().version || "1.4.4"}`;
 
   // Arabic is the only target language in this simple build.
   chrome.storage.sync.set({ targetLanguage: "ar" }).catch(() => {});

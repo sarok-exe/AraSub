@@ -34,7 +34,7 @@
     },
     ot = new Set(["a","an","the","of","to","for","in","on","at","by","with","from","as","is","are","was","were","be","been","being","and","or","but","so","if","that","this","these","those","i","you","he","she","it","we","they","me","him","her","us","them","my","your","his","its","our","their"]);
 
-  let _pt = null, _ps = null, mixedEnabled = !1;
+  let _pt = null, _ps = null, mixedEnabled = !1, _geomObserver = null;
 
   // ═══════════════════════════════════════════════════════════════
   //  STREAMING TRANSLATION ENGINE v4.0 — retry + backoff + logs
@@ -416,7 +416,6 @@
     max-width: 700px;
     z-index: 2147483000;
     pointer-events: none;
-    transition: bottom 0.18s ease;
     font-family: var(--sub-font-family, 'YouTube Noto', Roboto, 'Segoe UI', Arial, sans-serif);
     --sub-size: 18px;
     --sub-text-color: #ffffff;
@@ -627,6 +626,7 @@
     (t.textContent = dn, w.appendChild(t));
     const n = document.createElement("div");
     return ((n.id = "langtube-subtitle-container"), w.appendChild(n), fn(), Mn(), Rn(),
+      _syncSubtitleGeometry(), _observeSubtitleGeometry(),
       chrome.storage.local.get(["subtitleFontSize", "sentenceHighlight", "mixedSubtitle"], function (r) {
         if (r.subtitleFontSize && v) v.style.setProperty("--sub-size", r.subtitleFontSize + "px");
         if (r.sentenceHighlight === false && v) v.style.setProperty("--sentence-highlight-border", "none");
@@ -635,7 +635,36 @@
       }), !0);
   }
 
-  function pn() { (D && (D.disconnect(), (D = null)), v?.parentElement && v.parentElement.removeChild(v), (w = null), (v = null)); }
+  // Size and center the subtitles on the visible video area, not the whole
+  // player (which can include black letterbox bars).
+  function _syncSubtitleGeometry() {
+    if (!v) return;
+    const player = document.querySelector("#movie_player");
+    const video = document.querySelector("video");
+    if (!player || !video) return;
+    const pr = player.getBoundingClientRect();
+    const vr = video.getBoundingClientRect();
+    if (!pr.width || !vr.width) return;
+    const width = Math.round(Math.min(680, Math.max(260, vr.width * 0.64)));
+    v.style.width = `${width}px`;
+    v.style.maxWidth = "none";
+    v.style.left = `${vr.left - pr.left + vr.width / 2}px`;
+  }
+
+  function _observeSubtitleGeometry() {
+    _geomObserver && _geomObserver.disconnect();
+    if (!window.ResizeObserver) return;
+    const targets = [document.querySelector("video"), document.querySelector("#movie_player")].filter(Boolean);
+    if (!targets.length) return;
+    _geomObserver = new ResizeObserver(() => _syncSubtitleGeometry());
+    for (const el of targets) _geomObserver.observe(el);
+  }
+  window.addEventListener("resize", _syncSubtitleGeometry);
+  // The <video> element may not exist yet when the host is first mounted, so
+  // keep the overlay aligned with the real video area instead of the player box.
+  setInterval(() => { if (v) _syncSubtitleGeometry(); }, 1000);
+
+  function pn() { (_geomObserver && (_geomObserver.disconnect(), (_geomObserver = null)), D && (D.disconnect(), (D = null)), v?.parentElement && v.parentElement.removeChild(v), (w = null), (v = null)); }
 
   function fn() {
     v?.parentElement && ((D = new MutationObserver((e) => {
@@ -729,6 +758,7 @@
   function hn() {
     if (!v) return;
     !!document.fullscreenElement ? v.classList.add("fullscreen") : v.classList.remove("fullscreen");
+    _syncSubtitleGeometry();
   }
   document.addEventListener("fullscreenchange", hn);
 

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "AraSub — Arabic Subtitles",
-  "version": "1.4.3",
+  "version": "1.4.4",
   "description": "Fast Arabic subtitles for YouTube. Shows each sentence translated as soon as it is ready and lets you download Arabic SRT.",
   "permissions": [
     "storage",
