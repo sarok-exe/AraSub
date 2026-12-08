@@ -131,10 +131,19 @@
 
   function stWithCues(e, n) {
     if (n.length === 0) return 0;
-    let r = 0;
+    let r = 0, prev = null, prevEnd = -1;
     for (const o of e) {
       const a = yt(o, n);
-      a && ((o.translatedText = a), r++);
+      if (!a) continue;
+      // One YouTube Arabic cue can span several sentence cues. Do not repeat
+      // it; let those sentences fall back to per-sentence translation.
+      const repeated = a === prev && o.start - prevEnd < 0.3;
+      if (!repeated) {
+        o.translatedText = a;
+        r++;
+      }
+      prev = a;
+      prevEnd = o.start + o.duration;
     }
     return r;
   }
@@ -412,8 +421,8 @@
     bottom: calc(var(--sub-bottom, 24px) + var(--sub-lift, 0px));
     left: 50%;
     transform: translateX(-50%);
-    width: 66%;
-    max-width: 700px;
+    width: max-content;
+    max-width: min(64%, 680px);
     z-index: 2147483000;
     pointer-events: none;
     font-family: var(--sub-font-family, 'YouTube Noto', Roboto, 'Segoe UI', Arial, sans-serif);
@@ -547,7 +556,7 @@
   .loop-controls button.stop-btn { color: #ef5350; }
   .loop-controls button.stop-btn:hover { background: rgba(239, 83, 80, 0.2); }
 
-  :host(.fullscreen) { --sub-lift: 20px; width: 66%; max-width: 860px; }
+  :host(.fullscreen) { --sub-lift: 20px; width: max-content; max-width: min(70%, 860px); }
   :host(.fullscreen) .subtitle-original { font-size: calc(var(--sub-size) * 1.22); }
   :host(.fullscreen) .subtitle-translated { font-size: calc(var(--sub-size) * 1.32); }
 
@@ -645,9 +654,8 @@
     const pr = player.getBoundingClientRect();
     const vr = video.getBoundingClientRect();
     if (!pr.width || !vr.width) return;
-    const width = Math.round(Math.min(680, Math.max(260, vr.width * 0.64)));
-    v.style.width = `${width}px`;
-    v.style.maxWidth = "none";
+    v.style.width = "max-content";
+    v.style.maxWidth = `${Math.round(Math.min(680, Math.max(260, vr.width * 0.64)))}px`;
     v.style.left = `${vr.left - pr.left + vr.width / 2}px`;
   }
 
@@ -708,7 +716,7 @@
   function He(e) { return `${e.start}:${e.duration}:${e.text}`; }
 
   function gn(e) {
-    const t = Tt(_, e, 2);
+    const t = Tt(_, e, 1);
     if (t.length === 0) return null;
     const n = t.map(He).join("|");
     if (t.length === 1) return { cue: t[0], key: n };
@@ -991,6 +999,66 @@
     return n.slice(r, o).trim();
   }
 
+  // Split a caption into sentence-sized pieces so the overlay shows one
+  // sentence at a time instead of a wall of text.
+  const _sentenceRe = /[^.!?؟…۔]+(?:[.!?؟…۔]+["'”’)\]]*|$)/g;
+
+  function _splitLongSegment(seg, maxWords) {
+    const words = seg.trim().split(/\s+/).filter(Boolean);
+    if (words.length <= maxWords) return [seg.trim()];
+    const parts = [];
+    let rest = words;
+    while (rest.length > maxWords) {
+      let cut = -1;
+      for (let i = Math.min(maxWords, rest.length - 1); i >= 2; i--) {
+        if (/[,;،؛:]$/.test(rest[i - 1])) { cut = i; break; }
+      }
+      if (cut === -1) cut = maxWords;
+      parts.push(rest.slice(0, cut).join(" "));
+      rest = rest.slice(cut);
+    }
+    if (rest.length) parts.push(rest.join(" "));
+    return parts;
+  }
+
+  function _splitCueText(text) {
+    const clean = String(text || "").replace(/\s+/g, " ").trim();
+    if (!clean) return [];
+    const raw = clean.match(_sentenceRe) || [clean];
+    const out = [];
+    for (const seg of raw) {
+      const s = seg.trim();
+      if (!s) continue;
+      out.push(..._splitLongSegment(s, 12));
+    }
+    return out.length ? out : [clean];
+  }
+
+  function _toSentenceCues(cues) {
+    const out = [];
+    for (const cue of cues) {
+      const parts = _splitCueText(cue.text);
+      if (parts.length <= 1) { out.push(cue); continue; }
+      const total = parts.reduce((sum, part) => sum + part.length, 0) || 1;
+      const span = cue.duration > 0 ? cue.duration : 2.5;
+      // Each sentence is translated on its own, so drop the parent-cue
+      // translation metadata (which would otherwise duplicate the text).
+      const base = { ...cue };
+      delete base.translatedText;
+      delete base.translationSourceText;
+      delete base.translationGroupId;
+      delete base.translationStartRatio;
+      delete base.translationEndRatio;
+      let start = cue.start;
+      for (const part of parts) {
+        const duration = Math.max(0.35, span * (part.length / total));
+        out.push({ ...base, start, duration, text: part, _sentenceSplit: true });
+        start += duration;
+      }
+    }
+    return Ie(out);
+  }
+
   async function vn(e, t) {
     if (t.videoId && P(location.href) !== t.videoId) return;
     const payloadKey = `xml|${t.videoId || ""}|${t.languageCode || ""}|${e.length}|${e.slice(0, 80)}`;
@@ -1000,7 +1068,7 @@
     console.log(`[AraSub] Received pre-fetched XML (${e.length} bytes) for ${t.languageCode}`);
     const n = ++M;
     try {
-      if (((_ = ke(e)), _.length === 0)) { x("no_subtitle"); return; }
+      if (((_ = _toSentenceCues(ke(e))), _.length === 0)) { x("no_subtitle"); return; }
       if (_cuesLookArabic(_)) { _ = []; x("arabic_source"); qe(); return; }
       if (n !== M) return;
       if (!w && !(await _ensureHost())) { console.warn("[AraSub] Failed to mount Shadow DOM"); return; }
@@ -1022,7 +1090,7 @@
     console.log(`[AraSub] Received pre-fetched json3 (${e.length} bytes) for ${t.languageCode}`);
     const n = ++M;
     try {
-      if (((_ = rt(e)), _.length === 0)) { x("no_subtitle"); return; }
+      if (((_ = _toSentenceCues(rt(e))), _.length === 0)) { x("no_subtitle"); return; }
       if (_cuesLookArabic(_)) { _ = []; x("arabic_source"); qe(); return; }
       if (n !== M) return;
       if (!w && !(await _ensureHost())) { console.warn("[AraSub] Failed to mount Shadow DOM"); return; }
@@ -1070,7 +1138,7 @@
       }
       const o = await r.text();
       if (n !== M) return;
-      if (((_ = ke(o)), _.length === 0)) {
+      if (((_ = _toSentenceCues(ke(o))), _.length === 0)) {
         x("captions_blocked");
         _retryCaptions();
         return;
