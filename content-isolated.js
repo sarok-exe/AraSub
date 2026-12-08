@@ -18,6 +18,7 @@
     sl = `${ee}SET_LANG__`,
     _msgRetry = `${ee}RETRY_CAPTIONS__`,
     _msgStatus = `${ee}STATUS__`,
+    _msgAck = `${ee}ACK__`,
     Se = 1500,
     nt = { targetLanguage: "ar" },
     xe = {
@@ -56,6 +57,7 @@
   let _firstBatchDone = false;
   let _lastTtsStart = null;
   let _cuesByText = new Map();
+  let _lastPayloadKey = "";
   let _stats = { done: 0, gaveUp: 0 };
   let _consecutiveFailures = 0;
 
@@ -107,6 +109,22 @@
     const t = Ee(e);
     if (t.length === 0) return [];
     return Ie(t.map((a) => ({ ...a, translationSourceText: a.text, translationGroupId: 0, translationStartRatio: 0, translationEndRatio: 1 })));
+  }
+
+  // Guard: never translate Arabic (including regional dialects) into Arabic.
+  const ARABIC_SCRIPT_RE = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/g;
+  const LETTER_RE = /[A-Za-z\u00C0-\u024F\u0370-\u03FF\u0400-\u04FF\u0600-\u06FF\u0900-\u097F\u0E00-\u0E7F\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF]/g;
+
+  function _looksArabic(e) {
+    const t = String(e || "");
+    if (!t) return false;
+    const n = (t.match(ARABIC_SCRIPT_RE) || []).length;
+    const r = (t.match(LETTER_RE) || []).length;
+    return n >= 4 && n / Math.max(1, r) >= 0.5;
+  }
+
+  function _cuesLookArabic(e) {
+    return _looksArabic((e || []).map((t) => t.text || "").join(" "));
   }
 
   function at(e) { return Ie(Ee(e)); }
@@ -176,9 +194,7 @@
     const original = Ce(String(e ?? "").replace(/\n+/g, " ").trim());
     const translated = Ce(String(t ?? "").replace(/\n+/g, " ").trim());
     let html = `<div class="subtitle-original">${original}</div>`;
-    if (translated) {
-      html += `<div class="subtitle-translated">${translated}</div>`;
-    }
+    if (translated) html += `<div class="subtitle-translated">${translated}</div>`;
     return html;
   }
 
@@ -393,13 +409,14 @@
     all: initial;
     display: block;
     position: absolute;
-    bottom: var(--sub-bottom, 24px);
+    bottom: calc(var(--sub-bottom, 24px) + var(--sub-lift, 0px));
     left: 50%;
     transform: translateX(-50%);
-    width: 88%;
-    max-width: 1100px;
-    z-index: 61;
-    pointer-events: auto;
+    width: 66%;
+    max-width: 700px;
+    z-index: 2147483000;
+    pointer-events: none;
+    transition: bottom 0.18s ease;
     font-family: var(--sub-font-family, 'YouTube Noto', Roboto, 'Segoe UI', Arial, sans-serif);
     --sub-size: 18px;
     --sub-text-color: #ffffff;
@@ -410,8 +427,8 @@
   #langtube-subtitle-container {
     position: relative;
     background: var(--sub-bg-color, rgba(8, 8, 8, 0.76));
-    border-radius: 14px;
-    padding: 11px 24px 13px;
+    border-radius: 12px;
+    padding: 9px 18px 11px;
     text-align: center;
     backdrop-filter: blur(10px) saturate(1.3);
     -webkit-backdrop-filter: blur(10px) saturate(1.3);
@@ -447,17 +464,18 @@
 
   .subtitle-original {
     color: var(--sub-text-color, #ffffff);
-    font-size: var(--sub-size);
-    line-height: 1.34;
-    margin-bottom: 4px;
-    font-weight: 600;
+    font-size: calc(var(--sub-size) * 0.95);
+    line-height: 1.3;
+    margin-bottom: 3px;
+    font-weight: 500;
+    opacity: 0.92;
     text-shadow: 0 2px 5px rgba(0, 0, 0, 0.9);
   }
 
   .subtitle-translated {
     color: var(--sub-accent);
-    font-size: calc(var(--sub-size) * 1.15);
-    line-height: 1.45;
+    font-size: calc(var(--sub-size) * 1.08);
+    line-height: 1.4;
     font-weight: 700;
     text-shadow: 0 2px 5px rgba(0, 0, 0, 0.9), 0 0 18px rgba(52, 211, 153, 0.16);
     direction: rtl;
@@ -530,9 +548,15 @@
   .loop-controls button.stop-btn { color: #ef5350; }
   .loop-controls button.stop-btn:hover { background: rgba(239, 83, 80, 0.2); }
 
-  :host(.fullscreen) { bottom: calc(var(--sub-bottom, 24px) + 20px); width: 90%; max-width: 1200px; }
+  :host(.fullscreen) { --sub-lift: 20px; width: 66%; max-width: 860px; }
   :host(.fullscreen) .subtitle-original { font-size: calc(var(--sub-size) * 1.22); }
-  :host(.fullscreen) .subtitle-translated { font-size: calc(var(--sub-size) * 1.42); }
+  :host(.fullscreen) .subtitle-translated { font-size: calc(var(--sub-size) * 1.32); }
+
+  /* Lift the subtitles above YouTube's control bar while controls are visible,
+     so hovering the mouse never hides them behind the controls. */
+  :host-context(#movie_player:not(.ytp-autohide)) {
+    --sub-lift: 56px;
+  }
 
   #langtube-word-popup {
     position: absolute;
@@ -939,11 +963,15 @@
 
   async function vn(e, t) {
     if (t.videoId && P(location.href) !== t.videoId) return;
+    const payloadKey = `xml|${t.videoId || ""}|${t.languageCode || ""}|${e.length}|${e.slice(0, 80)}`;
+    if (payloadKey === _lastPayloadKey) return;
+    _lastPayloadKey = payloadKey;
     B = !0;
     console.log(`[AraSub] Received pre-fetched XML (${e.length} bytes) for ${t.languageCode}`);
     const n = ++M;
     try {
       if (((_ = ke(e)), _.length === 0)) { x("no_subtitle"); return; }
+      if (_cuesLookArabic(_)) { _ = []; x("arabic_source"); qe(); return; }
       if (n !== M) return;
       if (!w && !(await _ensureHost())) { console.warn("[AraSub] Failed to mount Shadow DOM"); return; }
       pe();
@@ -957,11 +985,15 @@
 
   async function Sn(e, t) {
     if (t.videoId && P(location.href) !== t.videoId) return;
+    const payloadKey = `j3|${t.videoId || ""}|${t.languageCode || ""}|${e.length}|${e.slice(0, 80)}`;
+    if (payloadKey === _lastPayloadKey) return;
+    _lastPayloadKey = payloadKey;
     B = !0;
     console.log(`[AraSub] Received pre-fetched json3 (${e.length} bytes) for ${t.languageCode}`);
     const n = ++M;
     try {
       if (((_ = rt(e)), _.length === 0)) { x("no_subtitle"); return; }
+      if (_cuesLookArabic(_)) { _ = []; x("arabic_source"); qe(); return; }
       if (n !== M) return;
       if (!w && !(await _ensureHost())) { console.warn("[AraSub] Failed to mount Shadow DOM"); return; }
       pe();
@@ -978,6 +1010,7 @@
   }
 
   function _retryCaptions() {
+    _lastPayloadKey = "";
     try { window.postMessage({ type: _msgRetry }, "*"); } catch {}
   }
 
@@ -1010,6 +1043,12 @@
       if (((_ = ke(o)), _.length === 0)) {
         x("captions_blocked");
         _retryCaptions();
+        return;
+      }
+      if (_looksArabic(t.languageCode) || _cuesLookArabic(_)) {
+        _ = [];
+        x("arabic_source");
+        qe();
         return;
       }
       if (!w && !(await _ensureHost())) { console.warn("[AraSub] Failed to mount Shadow DOM"); return; }
@@ -1064,6 +1103,7 @@
     _lastProgress = -1;
     _firstBatchDone = false;
     _lastCueKey = "";
+    _lastPayloadKey = "";
     _lastTtsStart = null;
     _stats = { done: 0, gaveUp: 0 };
     _consecutiveFailures = 0;
@@ -1090,8 +1130,14 @@
         if (t.type === Ze) { const n = t.payload; vn(n.xml, n.track).catch((r) => { console.warn("[AraSub] handleSubtitleXML error:", r); }); }
         else if (t.type === et) { const n = t.payload; Sn(n.json3, { ...n.track, translatedJson3: n.translatedJson3, translatedTrack: n.translatedTrack }).catch((r) => { console.warn("[AraSub] handleSubtitleJson3 error:", r); }); }
         else if (t.type === "__ARA_TIMING__") { _pt = t.t; _ps = t.ps; }
-        else if (t.type === _msgStatus) { t.status && x(t.status); }
+        else if (t.type === _msgStatus) {
+          if (t.status === "arabic_source") { B = !0; z && (clearTimeout(z), (z = null)); Ye(); }
+          t.status && x(t.status);
+        }
         else if (t.type === Qe) { kn(t.payload).catch((n) => { console.warn("[AraSub] handleCaptionTracks error:", n); }); }
+      if (t && (t.type === Ze || t.type === et || t.type === _msgStatus || t.type === Qe)) {
+        window.postMessage({ type: _msgAck, videoId: P(location.href) }, "*");
+      }
     }));
 
   function me() {

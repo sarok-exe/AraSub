@@ -12,10 +12,14 @@
   const MSG_SET_LANG = "__ARA_SET_LANG__";
   const MSG_RETRY = "__ARA_RETRY_CAPTIONS__";
   const MSG_STATUS = "__ARA_STATUS__";
+  const MSG_ACK = "__ARA_ACK__";
   const DEFAULT_API_KEY = "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8";
 
   let _targetLang = "ar";
   let _handledCurrentVideo = false;
+  let _sourceIsArabic = false;
+  let _postedVideoId = null;
+  let _ackedVideoId = null;
   let _currentVideoId = null;
   let _fetchingPlayer = false;
   let _cachedPayload = null;
@@ -42,6 +46,81 @@
     } catch {
       return null;
     }
+  }
+
+  const ARABIC_LANG_RE = /^ar(?:[-_]|$)/;
+
+  function normalizeLangCode(code) {
+    return String(code || "").trim().toLowerCase().replace(/_/g, "-");
+  }
+
+  // Arabic covers every dialect (ar-EG, ar-IQ, ar-MA, ...); they all begin with "ar".
+  function isArabicLang(code) {
+    return ARABIC_LANG_RE.test(normalizeLangCode(code));
+  }
+
+  function getDefaultAudioLanguage(data) {
+    try {
+      const c = data?.captions?.playerCaptionsTracklistRenderer;
+      const idx = c?.defaultAudioTrackIndex;
+      const audioTrack =
+        Array.isArray(c?.audioTracks) && Number.isInteger(idx) ? c.audioTracks[idx] : null;
+      const idLang = String(audioTrack?.audioTrackId || "").split(".")[0];
+      return (
+        normalizeLangCode(idLang) ||
+        normalizeLangCode(data?.videoDetails?.defaultAudioLanguage) ||
+        normalizeLangCode(data?.microformat?.playerMicroformatRenderer?.defaultAudioLanguage)
+      );
+    } catch {
+      return "";
+    }
+  }
+
+  // Decides whether the video's own language is Arabic. The default audio
+  // language is authoritative; caption tracks are the fallback when YouTube
+  // does not expose audio metadata.
+  function hasArabicSource(data, tracks) {
+    const audioLang = getDefaultAudioLanguage(data);
+    if (audioLang) return isArabicLang(audioLang);
+
+    const list = Array.isArray(tracks) ? tracks : [];
+    if (!list.length) return false;
+    const asr = list.filter(
+      (t) => t.kind === "asr" || String(t.vssId || "").startsWith("a.")
+    );
+    const source = asr.length ? asr : list;
+    return source.every((t) => isArabicLang(t.languageCode));
+  }
+
+  const ARABIC_SCRIPT_RE = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/g;
+  const LETTER_RE = /[A-Za-z\u00C0-\u024F\u0370-\u03FF\u0400-\u04FF\u0600-\u06FF\u0900-\u097F\u0E00-\u0E7F\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF]/g;
+
+  function looksLikeArabicText(text) {
+    const s = String(text || "");
+    if (!s) return false;
+    const arabic = (s.match(ARABIC_SCRIPT_RE) || []).length;
+    const letters = (s.match(LETTER_RE) || []).length;
+    return arabic >= 4 && arabic / Math.max(1, letters) >= 0.5;
+  }
+
+  function json3ToPlainText(json3) {
+    try {
+      const parsed = JSON.parse(json3);
+      return (parsed?.events || [])
+        .map((ev) => (ev.segs || []).map((seg) => seg.utf8 || "").join(""))
+        .join(" ")
+        .trim();
+    } catch {
+      return "";
+    }
+  }
+
+  function markArabicSource() {
+    _handledCurrentVideo = true;
+    _sourceIsArabic = true;
+    const msg = { type: MSG_STATUS, status: "arabic_source" };
+    _cachedPayload = msg;
+    window.postMessage(msg, "*");
   }
 
   function pickEnglishTrack(tracks) {
@@ -74,6 +153,31 @@
     } catch {
       return null;
     }
+  }
+
+  // YouTube embeds the first player response in the page. It is the most
+  // reliable source on a fresh page load (the page itself may not issue a
+  // player request we can intercept).
+  function getEmbeddedPlayerData(videoId) {
+    try {
+      const data = window.ytInitialPlayerResponse;
+      if (data && videoId && getPlayerVideoId(data) === videoId) return data;
+    } catch {}
+    return null;
+  }
+
+  async function waitForEmbeddedPlayer(videoId, timeoutMs = 2000) {
+    const deadline = Date.now() + timeoutMs;
+    for (;;) {
+      const data = getEmbeddedPlayerData(videoId);
+      if (data || Date.now() >= deadline) return data;
+      await new Promise((r) => setTimeout(r, 200));
+    }
+  }
+
+  function hasArabicEmbeddedSource(videoId) {
+    const data = getEmbeddedPlayerData(videoId);
+    return !!(data && hasArabicSource(data, getTracksFromPlayer(data)));
   }
 
   function isValidJson3(str) {
@@ -291,9 +395,19 @@
     }
   }
 
-  function postJson3(json3, track, translated, videoId) {
-    _handledCurrentVideo = true;
+  function postJson3(json3, track, translated, videoId, force = false) {
     const payloadVideoId = videoId || _currentVideoId || extractVideoId(location.href);
+    // Several caption sources (page interception, player request, transcript
+    // panel) can resolve for the same video. Only the first one should be
+    // rendered and translated.
+    if (!force && _postedVideoId === payloadVideoId) return;
+    if (!force && hasArabicEmbeddedSource(payloadVideoId)) {
+      _postedVideoId = payloadVideoId;
+      markArabicSource();
+      return;
+    }
+    _postedVideoId = payloadVideoId;
+    _handledCurrentVideo = true;
     const msg = {
       type: MSG_JSON3,
       payload: {
@@ -308,9 +422,17 @@
   }
 
   async function retryPanelTranscript(videoId) {
+    if (_sourceIsArabic) {
+      markArabicSource();
+      return;
+    }
     for (let i = 0; i < 3; i++) {
       const panel = await fetchPanelTranscript(videoId);
       if (panel) {
+        if (looksLikeArabicText(json3ToPlainText(panel))) {
+          markArabicSource();
+          return;
+        }
         _handledCurrentVideo = true;
         postJson3(panel, { languageCode: "en", name: "YouTube transcript" }, null, videoId);
         return;
@@ -409,23 +531,36 @@
 
   let _processingVideoId = null;
 
-  async function processCaptionTracks(tracks) {
+  async function processCaptionTracks(tracks, meta) {
     const videoId = _currentVideoId;
     if (_processingVideoId === videoId) return;
     _processingVideoId = videoId;
     try {
-      return await _processCaptionTracks(tracks, videoId);
+      return await _processCaptionTracks(tracks, videoId, meta);
     } finally {
       if (_processingVideoId === videoId) _processingVideoId = null;
     }
   }
 
-  async function _processCaptionTracks(tracks, videoId) {
+  async function _processCaptionTracks(tracks, videoId, meta) {
     _captionTracks = tracks;
+    const embedded = getEmbeddedPlayerData(videoId);
+    if (embedded && hasArabicSource(embedded, getTracksFromPlayer(embedded))) {
+      markArabicSource();
+      return;
+    }
+    if (hasArabicSource(meta, tracks)) {
+      markArabicSource();
+      return;
+    }
     const track = pickEnglishTrack(tracks);
     if (!track) {
       const panel = await fetchPanelTranscript(videoId);
       if (panel) {
+        if (looksLikeArabicText(json3ToPlainText(panel))) {
+          markArabicSource();
+          return;
+        }
         _handledCurrentVideo = true;
         postJson3(panel, { languageCode: "en", name: "YouTube transcript" }, null, videoId);
         return;
@@ -469,7 +604,7 @@
         for (let i = 0; i < 4 && !_pot; i++) {
           await new Promise((r) => setTimeout(r, 350));
         }
-        if (_pot) return _processCaptionTracks(tracks, videoId);
+        if (_pot) return _processCaptionTracks(tracks, videoId, meta);
       }
 
       const xmlUrl = withPot(track.baseUrl);
@@ -516,6 +651,12 @@
 
   async function handleInterceptedTimedtext(urlStr, text) {
     if (!isInterceptableTimedtext(urlStr, text)) return;
+    const videoId = _currentVideoId || extractVideoId(location.href);
+    if (hasArabicEmbeddedSource(videoId)) {
+      _postedVideoId = videoId;
+      markArabicSource();
+      return;
+    }
     _handledCurrentVideo = true;
     const translated = await fetchArabicFromUrl(urlStr);
     const msg = {
@@ -544,10 +685,26 @@
         await new Promise((r) => setTimeout(r, 300));
         waits++;
       }
+      const embedded = await waitForEmbeddedPlayer(videoId);
+      if (embedded) {
+        const embeddedTracks = getTracksFromPlayer(embedded);
+        if (hasArabicSource(embedded, embeddedTracks)) {
+          markArabicSource();
+          return;
+        }
+        if (embeddedTracks) {
+          await processCaptionTracks(embeddedTracks, embedded);
+          return;
+        }
+      }
       const cfg = window.ytcfg;
       if (!cfg?.get) {
         const panel = await fetchPanelTranscript(videoId);
         if (panel) {
+          if (looksLikeArabicText(json3ToPlainText(panel))) {
+            markArabicSource();
+            return;
+          }
           postJson3(panel, { languageCode: "en", name: "YouTube transcript" }, null, videoId);
         }
         return;
@@ -575,9 +732,17 @@
       if (!res.ok) return;
       const json = await res.json();
       const tracks = getTracksFromPlayer(json);
+      if (hasArabicSource(json, tracks)) {
+        markArabicSource();
+        return;
+      }
       if (!tracks) {
         const panel = await fetchPanelTranscript(videoId);
         if (panel) {
+          if (looksLikeArabicText(json3ToPlainText(panel))) {
+            markArabicSource();
+            return;
+          }
           _handledCurrentVideo = true;
           postJson3(panel, { languageCode: "en", name: "YouTube transcript" }, null, videoId);
           return;
@@ -589,7 +754,7 @@
         return;
       }
       _handledCurrentVideo = true;
-      await processCaptionTracks(tracks);
+      await processCaptionTracks(tracks, json);
     } catch {
       // Ignore network errors
     } finally {
@@ -617,9 +782,13 @@
         .then((data) => {
           if (getPlayerVideoId(data) === _currentVideoId) {
             const tracks = getTracksFromPlayer(data);
+            if (hasArabicSource(data, tracks)) {
+              markArabicSource();
+              return;
+            }
             if (tracks) {
               _handledCurrentVideo = true;
-              processCaptionTracks(tracks).catch(() => {});
+              processCaptionTracks(tracks, data).catch(() => {});
             }
           }
         })
@@ -656,9 +825,13 @@
             const data = JSON.parse(this.responseText);
             if (getPlayerVideoId(data) === _currentVideoId) {
               const tracks = getTracksFromPlayer(data);
+              if (hasArabicSource(data, tracks)) {
+                markArabicSource();
+                return;
+              }
               if (tracks) {
                 _handledCurrentVideo = true;
-                processCaptionTracks(tracks).catch(() => {});
+                processCaptionTracks(tracks, data).catch(() => {});
               }
             }
           } catch {}
@@ -670,6 +843,9 @@
 
   function resetCaptionState() {
     _handledCurrentVideo = false;
+    _sourceIsArabic = false;
+    _postedVideoId = null;
+    _ackedVideoId = null;
     _cachedPayload = null;
     _captionTracks = null;
     _fullTimedtextUrl = null;
@@ -680,7 +856,7 @@
   function initForPage() {
     const vid = extractVideoId(location.href);
     if (!vid) return;
-    if (vid === _currentVideoId && _handledCurrentVideo) return;
+    if (vid === _currentVideoId && (_handledCurrentVideo || _fetchingPlayer)) return;
     _currentVideoId = vid;
     resetCaptionState();
     fetchFreshPlayerTracks(vid).catch(() => {});
@@ -701,10 +877,12 @@
     const data = event.data;
     if (data.type === MSG_REQ_PLAYER) {
       if (_handledCurrentVideo && _cachedPayload) {
-        window.postMessage(_cachedPayload, "*");
+        if (_ackedVideoId !== _currentVideoId) window.postMessage(_cachedPayload, "*");
       } else {
         initForPage();
       }
+    } else if (data.type === MSG_ACK) {
+      if (data.videoId) _ackedVideoId = data.videoId;
     } else if (data.type === MSG_SET_LANG && data.lang) {
       _targetLang = data.lang;
     } else if (data.type === MSG_RETRY) {

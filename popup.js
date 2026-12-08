@@ -139,6 +139,15 @@ function renderContent(status, progress) {
             <button class="btn btn-secondary" id="btn-retry-captions" style="margin-top:14px">Retry captions</button>
           </div>
         </div>`;
+    case "arabic_source":
+      return `
+        <div class="card">
+          <div class="state">
+            <div class="icon">🇸🇦</div>
+            <p class="text">This video is already in Arabic</p>
+            <p class="hint">AraSub skips Arabic-language videos and Arabic subtitle tracks, including regional dialects such as Egyptian, Iraqi and Moroccan.</p>
+          </div>
+        </div>`;
     case "translating": {
       const p = Math.max(0, Math.min(100, progress ?? 0));
       return `
@@ -256,7 +265,7 @@ function setupSlider(id, displayId, settingKey, formatFn) {
 
 (function initPopup() {
   const verEl = document.getElementById("version");
-  if (verEl) verEl.textContent = `v${chrome.runtime.getManifest().version || "1.4.2"}`;
+  if (verEl) verEl.textContent = `v${chrome.runtime.getManifest().version || "1.4.3"}`;
 
   // Arabic is the only target language in this simple build.
   chrome.storage.sync.set({ targetLanguage: "ar" }).catch(() => {});
